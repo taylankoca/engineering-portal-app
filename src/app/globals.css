@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 220 15% 25%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 15% 25%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 15% 25%;
+    --primary: 216 68% 34%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 220 20% 92%;
+    --secondary-foreground: 220 15% 25%;
+    --muted: 220 20% 96%;
+    --muted-foreground: 220 10% 45%;
+    --accent: 38 92% 55%;
+    --accent-foreground: 220 15% 15%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 15% 88%;
+    --input: 220 15% 88%;
+    --ring: 216 68% 34%;
+    --radius: 0.5rem;
+  }
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-inter);
+}
+
+body {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+.org-chart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2rem;
+  max-width: calc(4 * 15rem + 3rem);
+}
+
+.org-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.org-branch-stem {
+  width: 2px;
+  height: 1rem;
+  margin-left: 1.5rem;
+  background: hsl(216 24% 72%);
+}
+
+.org-branch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem 1rem;
+  max-width: calc(4 * 15rem + 3rem);
+}
+
+.org-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0 1.15rem;
+  padding: 0.15rem 0 0.15rem 1rem;
+  list-style: none;
+  border-left: 2px solid hsl(216 24% 72%);
+}
+
+.org-branch-list > li {
+  position: relative;
+}
+
+.org-branch-list > li::before {
+  content: "";
+  position: absolute;
+  top: 1.35rem;
+  left: -1rem;
+  width: 1rem;
+  border-top: 2px solid hsl(216 24% 72%);
+}
+
+.org-people {
+  margin: 0;
+  padding: 0.35rem 0.85rem 0.55rem 1rem;
+  list-style: none;
+}
+
+.org-people > li {
+  position: relative;
+  padding: 0.4rem 0 0.4rem 0.9rem;
+}
+
+.org-people > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid hsl(216 24% 62%);
+}
+
+.org-people > li:last-child::before {
+  bottom: auto;
+  height: 1rem;
+}
+
+.org-people > li::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: 0;
+  width: 0.7rem;
+  border-top: 1px solid hsl(216 24% 62%);
+}

@@ -1,0 +1,360 @@
+{
+  "currentUser": {
+    "id": 1,
+    "email": "test@ornek.com",
+    "first_name": "Test",
+    "last_name": "Kullanıcı",
+    "phone": "+905333373409",
+    "title": "YAZILIM GELİŞTİRİCİ",
+    "location": "MERKEZ",
+    "relation": "PERSONEL",
+    "tckn": "12345678901",
+    "onboarded": 0,
+    "is_active": 1,
+    "birthday": null,
+    "employment_at": null,
+    "blood_type": null,
+    "home_address": null,
+    "emergency_contact_name": null,
+    "emergency_contact_phone": null,
+    "photo_url": null
+  },
+  "users": [
+    {
+      "id": 1,
+      "email": "test@ornek.com",
+      "first_name": "Test",
+      "last_name": "Kullanıcı",
+      "phone": "+905333373409",
+      "title": "YAZILIM GELİŞTİRİCİ",
+      "location": "MERKEZ",
+      "onboarded": 0,
+      "is_active": 1
+    },
+    {
+      "id": 2,
+      "email": "ayilmaz@ornek.com",
+      "first_name": "Ahmet",
+      "last_name": "Yılmaz",
+      "phone": "+905551234567",
+      "title": "Proje Müdürü",
+      "location": "ANKARA MERKEZ",
+      "onboarded": 1,
+      "is_active": 1
+    },
+    {
+      "id": 3,
+      "email": "cdemir@ornek.com",
+      "first_name": "Cem",
+      "last_name": "Demir",
+      "phone": "+905559876543",
+      "title": "İnşaat Mühendisi",
+      "location": "İSTANBUL",
+      "onboarded": 1,
+      "is_active": 1
+    },
+    {
+      "id": 4,
+      "email": "ekaya@ornek.com",
+      "first_name": "Elif",
+      "last_name": "Kaya",
+      "phone": "+905337654321",
+      "title": "Harita Mühendisi",
+      "location": "İZMİR",
+      "onboarded": 1,
+      "is_active": 1
+    },
+    {
+      "id": 5,
+      "email": "farslan@ornek.com",
+      "first_name": "Fatma",
+      "last_name": "Arslan",
+      "phone": "+905334567890",
+      "title": "İK Uzmanı",
+      "location": "MERKEZ",
+      "onboarded": 1,
+      "is_active": 1
+    },
+    {
+      "id": 6,
+      "email": "gcelik@ornek.com",
+      "first_name": "Gökhan",
+      "last_name": "Çelik",
+      "phone": "+905336789012",
+      "title": "Saha Mühendisi",
+      "location": "BURSA",
+      "onboarded": 1,
+      "is_active": 1
+    }
+  ],
+  "projects": [
+    {
+      "id": 1,
+      "name": "Kuzey Marmara Otoyolu Etüt Proje",
+      "slug": "kuzey-marmara-otoyolu",
+      "description": "Kuzey Marmara Otoyolu güzergahı etüt ve proje çalışmaları",
+      "status": "active",
+      "alter_no": "2024-001",
+      "client": "Karayolları Genel Müdürlüğü",
+      "location": "İstanbul, Türkiye",
+      "physical_progress": 65,
+      "financial_progress": 58,
+      "cover_image": "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80",
+      "members": [
+        { "id": 1, "project_id": 1, "user_id": 2, "role": "admin", "user": { "id": 2, "email": "ayilmaz@ornek.com", "first_name": "Ahmet", "last_name": "Yılmaz", "title": "Proje Müdürü", "location": "ANKARA MERKEZ", "onboarded": 1, "is_active": 1 } },
+        { "id": 2, "project_id": 1, "user_id": 3, "role": "member", "user": { "id": 3, "email": "cdemir@ornek.com", "first_name": "Cem", "last_name": "Demir", "title": "İnşaat Mühendisi", "location": "İSTANBUL", "onboarded": 1, "is_active": 1 } },
+        { "id": 3, "project_id": 1, "user_id": 1, "role": "member", "user": { "id": 1, "email": "test@ornek.com", "first_name": "Test", "last_name": "Kullanıcı", "title": "YAZILIM GELİŞTİRİCİ", "location": "MERKEZ", "onboarded": 0, "is_active": 1 } }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Ankara Metro Hattı Geoteknik",
+      "slug": "ankara-metro-geoteknik",
+      "description": "Ankara metro hattı geoteknik etüt çalışmaları",
+      "status": "active",
+      "alter_no": "2024-002",
+      "client": "Ankara Büyükşehir Belediyesi",
+      "location": "Ankara, Türkiye",
+      "physical_progress": 42,
+      "financial_progress": 38,
+      "cover_image": "https://images.unsplash.com/photo-1581094794329-c8112a89af12?auto=format&fit=crop&w=800&q=80",
+      "members": [
+        { "id": 4, "project_id": 2, "user_id": 4, "role": "admin", "user": { "id": 4, "email": "ekaya@ornek.com", "first_name": "Elif", "last_name": "Kaya", "title": "Harita Mühendisi", "location": "İZMİR", "onboarded": 1, "is_active": 1 } }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "İzmir Liman Genişletme",
+      "slug": "izmir-liman-genisletme",
+      "description": "İzmir liman genişletme projesi deniz yapıları",
+      "status": "on_hold",
+      "alter_no": "2023-045",
+      "client": "TCDD",
+      "location": "İzmir, Türkiye",
+      "physical_progress": 90,
+      "financial_progress": 85,
+      "cover_image": "https://images.unsplash.com/photo-1517588172-edd061409920?auto=format&fit=crop&w=800&q=80",
+      "members": []
+    },
+    {
+      "id": 4,
+      "name": "Alter Manager 2024",
+      "slug": "alter-manager-2024",
+      "description": "Kurumsal portal ve yönetim sistemi geliştirme",
+      "status": "active",
+      "alter_no": "2024-010",
+      "client": "Alter International",
+      "location": "İstanbul, Türkiye",
+      "physical_progress": 75,
+      "financial_progress": 70,
+      "cover_image": "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80",
+      "members": [
+        { "id": 5, "project_id": 4, "user_id": 1, "role": "member", "user": { "id": 1, "email": "test@ornek.com", "first_name": "Test", "last_name": "Kullanıcı", "title": "YAZILIM GELİŞTİRİCİ", "location": "MERKEZ", "onboarded": 0, "is_active": 1 } }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "name": "Genel Müdürlük",
+      "slug": "genel-mudurluk",
+      "parent_id": null,
+      "users": [
+        { "id": 2, "email": "ayilmaz@ornek.com", "first_name": "Ahmet", "last_name": "Yılmaz", "title": "Proje Müdürü", "location": "ANKARA MERKEZ", "onboarded": 1, "is_active": 1 }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "İnsan Kaynakları",
+      "slug": "insan-kaynaklari",
+      "parent_id": 1,
+      "users": [
+        { "id": 5, "email": "farslan@ornek.com", "first_name": "Fatma", "last_name": "Arslan", "title": "İK Uzmanı", "location": "MERKEZ", "onboarded": 1, "is_active": 1 }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Teknik Operasyonlar",
+      "slug": "teknik-operasyonlar",
+      "parent_id": 1,
+      "users": [
+        { "id": 3, "email": "cdemir@ornek.com", "first_name": "Cem", "last_name": "Demir", "title": "İnşaat Mühendisi", "location": "İSTANBUL", "onboarded": 1, "is_active": 1 },
+        { "id": 4, "email": "ekaya@ornek.com", "first_name": "Elif", "last_name": "Kaya", "title": "Harita Mühendisi", "location": "İZMİR", "onboarded": 1, "is_active": 1 },
+        { "id": 6, "email": "gcelik@ornek.com", "first_name": "Gökhan", "last_name": "Çelik", "title": "Saha Mühendisi", "location": "BURSA", "onboarded": 1, "is_active": 1 }
+      ]
+    }
+  ],
+  "communications": [
+    {
+      "id": 1,
+      "project_id": 1,
+      "direction": "incoming",
+      "subject": "Etüt Raporu Onayı",
+      "institution": "Karayolları Genel Müdürlüğü",
+      "reference_no": "KGM-2024/1234",
+      "date": "2025-05-15",
+      "document_at": "2025-05-14",
+      "commtype": "teknik",
+      "summary": "Karayolları Genel Müdürlüğünden gelen yazıda etüt raporunun onaylanması talep edilmektedir. Raporda önerilen güzergâh düzeltmeleri ve jeoteknik ek öneriler değerlendirilmelidir.",
+      "letter_file": {
+        "url": "/files/kgm-yazi.pdf",
+        "name": "KGM Etüt Onay Yazısı.pdf",
+        "extension": "PDF"
+      },
+      "attachment_files": [
+        {
+          "url": "/files/kgm-rapor-ek.pdf",
+          "name": "Jeoteknik Ek Rapor.pdf",
+          "extension": "PDF"
+        },
+        {
+          "url": "/files/hesap-tablo.xlsx",
+          "name": "Hakediş Hesap Tablosu.xlsx",
+          "extension": "XLSX"
+        }
+      ],
+      "file_url": "/files/kgm-yazi.pdf",
+      "attachment_url": "/files/kgm-yazi.pdf",
+      "attachment_urls": ["/files/kgm-rapor-ek.pdf", "/files/hesap-tablo.xlsx"],
+      "project": { "id": 1, "name": "Kuzey Marmara Otoyolu Etüt Proje" }
+    },
+    {
+      "id": 2,
+      "project_id": 1,
+      "direction": "outgoing",
+      "subject": "Saha Çalışması Bildirimi",
+      "institution": "Karayolları Genel Müdürlüğü",
+      "reference_no": "ALT-2024/5678",
+      "date": "2025-05-10",
+      "commtype": "personel",
+      "summary": "Saha ekibinin 12-18 Mayıs tarihleri arasında bölgede çalışacağı bildirilmiştir.",
+      "attachment_url": null,
+      "project": { "id": 1, "name": "Kuzey Marmara Otoyolu Etüt Proje" }
+    },
+    {
+      "id": 3,
+      "project_id": 2,
+      "direction": "incoming",
+      "subject": "Geoteknik Veri Talebi",
+      "institution": "Ankara Büyükşehir Belediyesi",
+      "reference_no": "ABB-2024/9012",
+      "date": "2025-05-01",
+      "letter_file": {
+        "url": "/files/geoteknik-veri.pdf",
+        "name": "Geoteknik Veri Talep Yazısı.pdf",
+        "extension": "PDF"
+      },
+      "file_url": "/files/geoteknik-veri.pdf",
+      "attachment_url": "/files/geoteknik-veri.pdf",
+      "project": { "id": 2, "name": "Ankara Metro Hattı Geoteknik" }
+    }
+  ],
+  "tasks": [
+    { "id": 1, "project_id": 1, "group_name": "Saha İşleri", "title": "Saha Ölçümleri", "status": "open", "assignee_ids": [3, 1] },
+    { "id": 2, "project_id": 1, "group_name": "Saha İşleri", "title": "Rapor Yazımı", "status": "completed", "assignee_ids": [1], "note": "İlk taslak tamamlandı" },
+    { "id": 3, "project_id": 1, "group_name": "Ofis İşleri", "title": "CAD Çizimleri", "status": "open", "assignee_ids": [3] },
+    { "id": 4, "project_id": 2, "group_name": "Etüt", "title": "Sondaj Verileri Analizi", "status": "open", "assignee_ids": [4] },
+    { "id": 5, "project_id": 4, "group_name": "Geliştirme", "title": "API Entegrasyonu", "status": "open", "assignee_ids": [1] },
+    { "id": 6, "project_id": 4, "group_name": "Geliştirme", "title": "UI Tasarımı", "status": "completed", "assignee_ids": [1] }
+  ],
+  "files": [
+    {
+      "id": 1,
+      "name": "Etüt Raporu v3.pdf",
+      "type": "pdf",
+      "project_id": 1,
+      "project_name": "Kuzey Marmara Otoyolu Etüt Proje",
+      "updated_at": "2025-05-15T10:00:00Z",
+      "versions": [
+        { "version": 3, "uploaded_at": "2025-05-15T10:00:00Z", "uploaded_by": "Ahmet Yılmaz", "url": "#", "size": "4.2 MB", "note": "Etüt revizyonu — güzergâh güncellendi" },
+        { "version": 2, "uploaded_at": "2025-04-20T14:30:00Z", "uploaded_by": "Cem Demir", "url": "#", "size": "3.8 MB", "note": "İkinci taslak" },
+        { "version": 1, "uploaded_at": "2025-03-10T09:00:00Z", "uploaded_by": "Test Kullanıcı", "url": "#", "size": "2.1 MB", "note": "İlk yükleme" }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Proje Planı.xlsx",
+      "type": "xlsx",
+      "project_id": 1,
+      "project_name": "Kuzey Marmara Otoyolu Etüt Proje",
+      "updated_at": "2025-05-01T08:00:00Z",
+      "versions": [
+        { "version": 1, "uploaded_at": "2025-05-01T08:00:00Z", "uploaded_by": "Ahmet Yılmaz", "url": "#", "size": "1.1 MB", "note": "İlk proje planı" }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Kurumsal Kimlik Rehberi.docx",
+      "type": "docx",
+      "project_id": null,
+      "project_name": null,
+      "updated_at": "2025-04-01T12:00:00Z",
+      "versions": [
+        { "version": 2, "uploaded_at": "2025-04-01T12:00:00Z", "uploaded_by": "Fatma Arslan", "url": "#", "size": "890 KB", "note": "Logo ve renk paleti güncellendi" }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": 1,
+      "code": "izin-formu",
+      "title": "Personel İzin Formu",
+      "description": "Yıllık, mazeret veya hastalık izinleri için kullanılır.",
+      "requires_approval": true,
+      "can_submit": true,
+      "can_approve": false,
+      "static_fields": [
+        { "key": "tarih", "label": "Tarih", "type": "date", "required": true, "read_only": true, "default": "2025-06-05" },
+        { "key": "ad_soyad", "label": "Ad Soyad", "type": "text", "required": true, "read_only": true, "default": "Test Kullanıcı" }
+      ],
+      "dynamic_fields": [
+        { "key": "izin_turu", "label": "İzin Türü", "type": "select", "required": true, "options": ["Yıllık İzin", "Mazeret İzni", "Hastalık İzni", "Ücretsiz İzin"] },
+        { "key": "izin_baslangic", "label": "İzin Başlangıç Tarihi", "type": "date", "required": true },
+        { "key": "izin_bitis", "label": "İzin Bitiş Tarihi", "type": "date", "required": true },
+        { "key": "aciklama", "label": "Açıklama", "type": "textarea", "required": false }
+      ]
+    },
+    {
+      "id": 2,
+      "code": "masraf-beyan",
+      "title": "Masraf Beyan Formu",
+      "description": "İş seyahati ve proje masraflarının beyanı için.",
+      "requires_approval": true,
+      "can_submit": true,
+      "can_approve": false,
+      "static_fields": [
+        { "key": "tarih", "label": "Tarih", "type": "date", "required": true, "read_only": true, "default": "2025-06-05" }
+      ],
+      "dynamic_fields": [
+        { "key": "masraf_turu", "label": "Masraf Türü", "type": "select", "required": true, "options": ["Ulaşım", "Konaklama", "Yemek", "Diğer"] },
+        { "key": "tutar", "label": "Tutar (TL)", "type": "number", "required": true },
+        { "key": "aciklama", "label": "Açıklama", "type": "textarea", "required": true }
+      ]
+    }
+  ],
+  "submissions": [
+    {
+      "id": 1,
+      "form_code": "izin-formu",
+      "form_title": "Personel İzin Formu",
+      "status": "pending",
+      "submitted_at": "2025-05-20T10:00:00Z",
+      "updated_at": "2025-05-20T10:00:00Z"
+    },
+    {
+      "id": 2,
+      "form_code": "masraf-beyan",
+      "form_title": "Masraf Beyan Formu",
+      "status": "approved",
+      "submitted_at": "2025-05-10T14:00:00Z",
+      "updated_at": "2025-05-12T09:00:00Z"
+    }
+  ],
+  "workPlans": [
+    { "id": 1, "project_id": 1, "phase": "Faz 1", "task": "Saha Keşfi", "status": "completed", "due_date": "2025-03-15" },
+    { "id": 2, "project_id": 1, "phase": "Faz 1", "task": "Veri Toplama", "status": "completed", "due_date": "2025-04-01" },
+    { "id": 3, "project_id": 1, "phase": "Faz 2", "task": "Analiz ve Raporlama", "status": "in_progress", "due_date": "2025-06-30" },
+    { "id": 4, "project_id": 1, "phase": "Faz 2", "task": "Sunum Hazırlığı", "status": "pending", "due_date": "2025-07-15" },
+    { "id": 5, "project_id": 1, "phase": "Faz 3", "task": "Teslim ve Onay", "status": "pending", "due_date": "2025-08-30" }
+  ]
+}
