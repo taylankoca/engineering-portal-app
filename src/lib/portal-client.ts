@@ -103,6 +103,11 @@ export async function portalProxy<T>(
 }
 
 export const portalApi = {
+  resetDemoDatabase: () =>
+    portalProxy<{ success: boolean; message?: string }>("system/reset-demo", {
+      method: "POST",
+    }),
+
   refreshSession: () =>
     portalJson<{ success: boolean; expires_in?: number }>("/api/auth/refresh", {
       method: "POST",

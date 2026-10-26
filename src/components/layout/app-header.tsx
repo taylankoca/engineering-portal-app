@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronDown, Info, LogOut, Menu, Search, Settings, Shield } from "lucide-react";
+import { Bell, ChevronDown, Info, LogOut, Menu, RotateCcw, Search, Settings, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -32,6 +33,11 @@ import { useI18n } from "@/i18n/context";
 import { useUnreadNotifications } from "@/components/layout/unread-notifications-context";
 import type { Notification, User } from "@/types";
 
+const DEMO_HOSTS = new Set([
+  "engineering-portal-demo.livstag.com",
+  "engineering-portal-demo-igsxy.ondigitalocean.app",
+]);
+
 interface AppHeaderProps {
   user: User;
   onMenuClick: () => void;
@@ -50,6 +56,13 @@ export function AppHeader({ user, onMenuClick }: AppHeaderProps) {
   const [omitted, setOmitted] = useState<ViewOmit>(emptyView);
   const [membershipError, setMembershipError] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [demoPortal, setDemoPortal] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    setDemoPortal(DEMO_HOSTS.has(window.location.hostname));
+  }, []);
 
   const loadMemberships = () => {
     setOmitted(readViewCookie());
@@ -113,6 +126,17 @@ export function AppHeader({ user, onMenuClick }: AppHeaderProps) {
       return a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id;
     })
     .slice(0, 8);
+
+  const handleResetDatabase = async () => {
+    setResetting(true);
+    try {
+      await portalApi.resetDemoDatabase();
+      window.location.assign("/dashboard");
+    } catch (error) {
+      setResetting(false);
+      toast.error(error instanceof Error ? error.message : t("nav", "resetDatabaseFailed"));
+    }
+  };
 
   const handleLogout = async () => {
     writeViewCookie(emptyView());
@@ -243,7 +267,7 @@ export function AppHeader({ user, onMenuClick }: AppHeaderProps) {
               <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuItem onClick={() => router.push("/settings")}>
               <Settings className="mr-2 h-4 w-4" />
               {t("nav", "settings")}
@@ -263,12 +287,50 @@ export function AppHeader({ user, onMenuClick }: AppHeaderProps) {
               <Info className="mr-2 h-4 w-4" />
               {t("about", "menu")}
             </DropdownMenuItem>
+            {demoPortal ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => {
+                    window.setTimeout(() => setResetOpen(true), 0);
+                  }}
+                >
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  {t("nav", "resetDatabase")}
+                </DropdownMenuItem>
+              </>
+            ) : null}
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
               {t("nav", "logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <Dialog
+          open={resetOpen}
+          onOpenChange={(open) => {
+            if (!resetting) setResetOpen(open);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("nav", "resetDatabaseTitle")}</DialogTitle>
+              <DialogDescription className="text-left leading-6">
+                {t("nav", "resetDatabaseBody")}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setResetOpen(false)} disabled={resetting}>
+                {t("common", "cancel")}
+              </Button>
+              <Button variant="destructive" onClick={handleResetDatabase} disabled={resetting}>
+                {resetting ? t("nav", "resetDatabaseWorking") : t("nav", "resetDatabaseConfirm")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={permissionsOpen} onOpenChange={setPermissionsOpen}>
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
