@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { TaskCommentsDialog } from "@/components/tasks/task-comments-dialog";
 import { TaskListCard } from "@/components/tasks/task-list-card";
 import { Select } from "@/components/ui/select";
 import { mapApiTask, type ApiTaskRaw } from "@/lib/api-mappers";
+import { projectDisplayName } from "@/lib/project-label";
 import { portalApi } from "@/lib/portal-client";
+import { localizedTaskGroupName } from "@/lib/task-labels";
 import { useI18n } from "@/i18n/context";
 import type { Project, Task, Tasklist, User } from "@/types";
 
@@ -31,21 +33,33 @@ export function TasksClient({
   viewerId?: number | null;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useI18n();
   const [tasks, setTasks] = useState(initialTasks);
   const [projectFilter, setProjectFilter] = useState("");
   const [detailTask, setDetailTask] = useState<Task | null>(null);
+  const openId = Number(searchParams.get("open") || 0) || null;
+
+  useEffect(() => {
+    if (!openId) return;
+    const match = tasks.find((task) => task.id === openId);
+    if (match) setDetailTask(match);
+  }, [openId, tasks]);
 
   const filteredTasks = useMemo(() => {
     const own = tasks.filter((task) => {
+      if (openId && task.id === openId) return true;
       const assignee = task.assignee_ids?.[0] || task.user?.id;
       return viewerId != null && Number(assignee) === Number(viewerId);
     });
     if (!projectFilter) return own;
     return own.filter((task) => String(task.project_id || 0) === projectFilter);
-  }, [tasks, projectFilter, viewerId]);
+  }, [tasks, projectFilter, viewerId, openId]);
 
-  const grouped = useMemo(() => groupByProjectAndList(filteredTasks), [filteredTasks]);
+  const grouped = useMemo(
+    () => groupByProjectAndList(filteredTasks, t),
+    [filteredTasks, t]
+  );
 
   const toggleTask = async (task: Task) => {
     if (task.status === "cancelled") return;
@@ -62,22 +76,22 @@ export function TasksClient({
           item.id === task.id ? { ...item, status: updated.status } : item
         )
       );
-      toast.success(nextStatus === "completed" ? "Görev tamamlandı" : "Görev yeniden açıldı");
+      toast.success(nextStatus === "completed" ? t("tasks", "completedToast") : t("tasks", "reopenedToast"));
     } catch (error) {
       setTasks(previous);
-      toast.error(error instanceof Error ? error.message : "Görev güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("tasks", "updateFailed"));
     }
   };
 
   const handleDelete = async (task: Task) => {
-    if (!window.confirm(`"${task.title}" silinsin mi?`)) return;
+    if (!window.confirm(t("tasks", "deleteConfirm", { name: task.title }))) return;
     try {
       await portalApi.deleteTask(task.id);
       setTasks((prev) => prev.filter((item) => item.id !== task.id));
-      toast.success("Görev silindi");
+      toast.success(t("tasks", "deleted"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
@@ -90,10 +104,10 @@ export function TasksClient({
         value={projectFilter}
         onChange={(e) => setProjectFilter(e.target.value)}
       >
-        <option value="">Tüm projeler</option>
+        <option value="">{t("common", "allProjects")}</option>
         {projects.map((project) => (
           <option key={project.id} value={project.id}>
-            {project.name}
+            {projectDisplayName(project)}
           </option>
         ))}
       </Select>
@@ -115,7 +129,7 @@ export function TasksClient({
               {project.lists.map((list) => (
                 <TaskListCard
                   key={`${project.id}-${list.id}-${list.name}`}
-                  list={list}
+                  list={{ ...list, name: localizedTaskGroupName(list.name, t) }}
                   users={users}
                   viewerId={viewerId}
                   onToggle={toggleTask}
@@ -157,19 +171,27 @@ export function TasksClient({
   );
 }
 
-function groupByProjectAndList(tasks: Task[]): ProjectTaskGroup[] {
+function groupByProjectAndList(
+  tasks: Task[],
+  t: (section: "tasks" | "projects", key: string, vars?: Record<string, string | number>) => string
+): ProjectTaskGroup[] {
   const map = new Map<number, ProjectTaskGroup>();
   for (const task of tasks) {
     const projectKey = task.project_id || 0;
     if (!map.has(projectKey)) {
       map.set(projectKey, {
         id: projectKey,
-        name: task.project?.name || (projectKey === 0 ? "Yönetimden Gelen Görev" : `Proje ${projectKey}`),
+        name:
+          projectDisplayName(task.project, "") ||
+          (projectKey === 0
+            ? t("tasks", "mgmtGroup")
+            : t("projects", "fallbackName", { id: projectKey })),
         lists: [],
       });
     }
     const project = map.get(projectKey)!;
-    const listName = task.group_name || (task.tasklist_id ? "Görevler" : "Yönetimden Gelen Görev");
+    const listName =
+      task.group_name || (task.tasklist_id ? "__default_list__" : "__mgmt_group__");
     let list = project.lists.find(
       (item) =>
         (task.tasklist_id && item.id === task.tasklist_id) ||

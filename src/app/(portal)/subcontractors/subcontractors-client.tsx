@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { PageHeader } from "@/components/shared/page-header";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 import { portalApi } from "@/lib/portal-client";
 import { usePortalAccess } from "@/components/layout/access-context";
@@ -48,7 +49,7 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
   const [editing, setEditing] = useState<Subcontractor | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
-  const { canEditRecords } = usePortalAccess();
+  const { canManageSubcontractors } = usePortalAccess();
 
   const openEdit = (item: Subcontractor) => {
     setEditing(item);
@@ -67,7 +68,7 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.company.trim() && !form.name.trim()) {
-      toast.error("Firma veya ad zorunludur");
+      toast.error(t("subcontractors", "nameRequired"));
       return;
     }
     setSaving(true);
@@ -85,16 +86,16 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
         const result = await portalApi.updateSubcontractor(editing.id, payload);
         const updated = result.subcontractor as Subcontractor;
         setItems((prev) => prev.map((i) => (i.id === editing.id ? { ...i, ...updated } : i)));
-        toast.success("Taşeron güncellendi");
+        toast.success(t("subcontractors", "updated"));
       } else {
         const result = await portalApi.createSubcontractor(payload);
         const created = result.subcontractor as Subcontractor;
         setItems((prev) => [created, ...prev]);
-        toast.success("Taşeron eklendi");
+        toast.success(t("subcontractors", "created"));
       }
       setDialogOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kaydedilemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -107,25 +108,38 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
     try {
       await portalApi.deleteSubcontractor(item.id);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
-      toast.success("Taşeron silindi");
+      toast.success(t("subcontractors", "deleted"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Taşeronlar" subtitle="Kontak rehberi. Proje bağlantısı zorunlu değildir." />
+      <PageHeader title={t("subcontractors", "title")} subtitle={t("subcontractors", "subtitle")}>
+        {canManageSubcontractors ? (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setForm(emptyForm());
+              setDialogOpen(true);
+            }}
+          >
+            <Plus className="mr-1 h-4 w-4" />
+            Yeni Taşeron
+          </Button>
+        ) : null}
+      </PageHeader>
 
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50">
             <tr>
               <th className="px-4 py-3 text-left">Firma</th>
-              <th className="px-4 py-3 text-left">Uzmanlık</th>
+              <th className="px-4 py-3 text-left">{t("fields", "expertise")}</th>
               <th className="px-4 py-3 text-left">Telefon</th>
               <th className="px-4 py-3 text-left">E-posta</th>
-              <th className="px-4 py-3 text-right">İşlem</th>
+              {canManageSubcontractors ? <th className="px-4 py-3 text-right">{t("common", "actions")}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -137,8 +151,8 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{item.phone || "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{item.email || "—"}</td>
+                {canManageSubcontractors ? (
                 <td className="px-4 py-3 text-right">
-                  {canEditRecords ? (
                   <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(item)}>
                       <Pencil className="h-4 w-4" />
@@ -152,21 +166,21 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                  ) : null}
                 </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
         </table>
         {items.length === 0 && (
-          <p className="p-8 text-center text-muted-foreground">Taşeron kaydı bulunmuyor.</p>
+          <p className="p-8 text-center text-muted-foreground">{t("subcontractors", "empty")}</p>
         )}
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Taşeron Düzenle" : "Yeni Taşeron"}</DialogTitle>
+            <DialogTitle>{editing ? t("subcontractors", "edit") : t("subcontractors", "new")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
@@ -186,7 +200,10 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>{t("fields", "phone")}</Label>
-                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <PhoneInput
+                  value={form.phone}
+                  onChange={(phone) => setForm({ ...form, phone })}
+                />
               </div>
               <div className="space-y-2">
                 <Label>{t("fields", "email")}</Label>
@@ -203,10 +220,10 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Kaydediliyor..." : "Kaydet"}
+                {saving ? t("common", "saving") : t("common", "save")}
               </Button>
             </DialogFooter>
           </form>

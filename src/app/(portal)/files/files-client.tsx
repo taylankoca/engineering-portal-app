@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Download,
+  Eye,
   File,
   FileSpreadsheet,
   FileText,
@@ -30,6 +32,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { mapApiPortalFile, type ApiPortalFileRaw } from "@/lib/api-mappers";
+import { isPreviewableFile } from "@/lib/file-preview";
+import { projectDisplayName } from "@/lib/project-label";
 import { portalApi } from "@/lib/portal-client";
 import { formatDate } from "@/lib/utils";
 import { useI18n } from "@/i18n/context";
@@ -50,10 +54,12 @@ export function FilesClient({
   projects: Project[];
 }) {
   const { t } = useI18n();
+  const searchParams = useSearchParams();
+  const openId = Number(searchParams.get("open") || 0) || null;
   const [files, setFiles] = useState(initialFiles);
   const [search, setSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
-  const [expanded, setExpanded] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<number | null>(openId);
   const [editOpen, setEditOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [editingFile, setEditingFile] = useState<PortalFile | null>(null);
@@ -62,11 +68,25 @@ export function FilesClient({
   const [editTitle, setEditTitle] = useState("");
   const [editProjectId, setEditProjectId] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const versionInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!openId) return;
+    setExpanded(openId);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`file-${openId}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [openId]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return files.filter((f) => {
+      if (openId && f.id === openId) return true;
       const general = !f.project_id;
       const matchesProject =
         !projectFilter ||
@@ -79,7 +99,7 @@ export function FilesClient({
         (f.type || "").toLowerCase().includes(q);
       return matchesProject && matchesSearch;
     });
-  }, [files, search, projectFilter]);
+  }, [files, search, projectFilter, openId]);
 
   const grouped = useMemo(() => {
     const groups = groupFiles(filtered);
@@ -90,10 +110,35 @@ export function FilesClient({
   }, [filtered, projectFilter]);
 
   const handleDownload = async (file: PortalFile, version?: number) => {
+    setBusyId(file.id);
     try {
       await portalApi.downloadFile(file.id, version);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "İndirme başarısız");
+      toast.error(error instanceof Error ? error.message : t("correspondence", "downloadFailed"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleView = async (file: PortalFile, version?: number) => {
+    if (!isPreviewableFile(file)) {
+      toast.error(t("correspondence", "viewFailed"));
+      return;
+    }
+    const preview = window.open("", "_blank");
+    if (!preview) {
+      toast.error(t("correspondence", "viewBlocked"));
+      return;
+    }
+    setBusyId(file.id);
+    try {
+      preview.document.title = t("correspondence", "viewInline");
+      await portalApi.viewFile(file.id, version, preview);
+    } catch (error) {
+      if (!preview.closed) preview.close();
+      toast.error(error instanceof Error ? error.message : t("correspondence", "viewFailed"));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -122,15 +167,19 @@ export function FilesClient({
                 ...updated,
                 name: updated.name || editTitle.trim(),
                 project_id: editProjectId ? Number(editProjectId) : null,
-                project_name: projects.find((p) => p.id === Number(editProjectId))?.name || null,
+                project_name:
+                  projectDisplayName(
+                    projects.find((p) => p.id === Number(editProjectId)),
+                    ""
+                  ) || null,
               }
             : f
         )
       );
       setEditOpen(false);
-      toast.success("Dosya güncellendi");
+      toast.success(t("files", "updatedToast"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "updateFailed"));
     } finally {
       setUploading(false);
     }
@@ -141,9 +190,9 @@ export function FilesClient({
     try {
       await portalApi.deleteFile(file.id);
       setFiles((prev) => prev.filter((f) => f.id !== file.id));
-      toast.success("Dosya silindi");
+      toast.success(t("files", "deletedToast"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
@@ -159,11 +208,11 @@ export function FilesClient({
     if (!versionFile) return;
     const file = versionInputRef.current?.files?.[0];
     if (!file) {
-      toast.error("Dosya seçin");
+      toast.error(t("files", "selectFile"));
       return;
     }
     if (!versionNote.trim()) {
-      toast.error("Sürüm notu gereklidir");
+      toast.error(t("files", "versionNoteRequired"));
       return;
     }
     setUploading(true);
@@ -176,9 +225,9 @@ export function FilesClient({
       setFiles((prev) => prev.map((f) => (f.id === versionFile.id ? updated : f)));
       setVersionOpen(false);
       setVersionNote("");
-      toast.success("Yeni sürüm yüklendi");
+      toast.success(t("files", "versionUploaded"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Yüklenemedi");
+      toast.error(error instanceof Error ? error.message : t("files", "uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -195,11 +244,11 @@ export function FilesClient({
           value={projectFilter}
           onChange={(e) => setProjectFilter(e.target.value)}
         >
-          <option value="">Tüm projeler</option>
+          <option value="">{t("common", "allProjects")}</option>
           <option value="0">Genel Dosyalar</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {projectDisplayName(p)}
             </option>
           ))}
         </Select>
@@ -219,7 +268,7 @@ export function FilesClient({
               )}
             </h2>
             {group.files.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Henüz genel dosya yok.</p>
+              <p className="text-sm text-muted-foreground">{t("files", "emptyGeneral")}</p>
             ) : (
               <div className="space-y-3">
                 {group.files.map((file) => {
@@ -227,8 +276,19 @@ export function FilesClient({
           const isExpanded = expanded === file.id;
           const latest = file.versions[0];
           const versionLabel = file.current_version || latest?.version || 1;
+          const canManage = Boolean(file.can_manage);
+          const canVersion = Boolean(file.can_upload_version ?? file.can_manage);
+          const previewable = isPreviewableFile(file);
           return (
-            <div key={file.id} className="overflow-hidden rounded-lg border shadow-sm">
+            <div
+              id={`file-${file.id}`}
+              key={file.id}
+              className={
+                openId === file.id
+                  ? "overflow-hidden rounded-lg border border-primary/40 shadow-sm ring-2 ring-primary/20"
+                  : "overflow-hidden rounded-lg border shadow-sm"
+              }
+            >
               <div className="flex items-center gap-4 p-4">
                 <button
                   type="button"
@@ -277,34 +337,56 @@ export function FilesClient({
                     <ChevronDown className="h-4 w-4 shrink-0" />
                   )}
                 </button>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(file)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-destructive"
-                    onClick={() => handleDelete(file)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                  {latest && (
-                    <Button variant="outline" size="sm" onClick={() => handleDownload(file)}>
-                      <Download className="mr-1 h-4 w-4" />
-                      Son sürümü indir
-                    </Button>
-                  )}
+                <div className="flex shrink-0 flex-wrap gap-1">
+                  {canManage ? (
+                    <>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(file)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive"
+                        onClick={() => handleDelete(file)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </>
+                  ) : null}
+                  {latest ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === file.id}
+                        onClick={() => handleDownload(file)}
+                      >
+                        <Download className="mr-1 h-4 w-4" />
+                        {t("correspondence", "download")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === file.id || !previewable}
+                        onClick={() => handleView(file)}
+                      >
+                        <Eye className="mr-1 h-4 w-4" />
+                        {t("correspondence", "viewInline")}
+                      </Button>
+                    </>
+                  ) : null}
                 </div>
               </div>
               {isExpanded && (
                 <div className="border-t bg-muted/20 px-4 py-3">
-                  <div className="mb-3 flex justify-end">
-                    <Button variant="outline" size="sm" onClick={() => openVersionUpload(file)}>
-                      <Upload className="mr-1 h-4 w-4" />
-                      Yeni Sürüm
-                    </Button>
-                  </div>
+                  {canVersion ? (
+                    <div className="mb-3 flex justify-end">
+                      <Button variant="outline" size="sm" onClick={() => openVersionUpload(file)}>
+                        <Upload className="mr-1 h-4 w-4" />
+                        Yeni Sürüm
+                      </Button>
+                    </div>
+                  ) : null}
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="text-muted-foreground">
@@ -322,7 +404,7 @@ export function FilesClient({
                           <td className="py-2">
                             v{v.version}
                             {v.is_current ? (
-                              <span className="ml-1 text-[10px] uppercase text-primary">güncel</span>
+                              <span className="ml-1 text-[10px] uppercase text-primary">{t("files", "current")}</span>
                             ) : null}
                           </td>
                           <td className="py-2">{v.uploaded_by}</td>
@@ -330,9 +412,26 @@ export function FilesClient({
                           <td className="py-2">{v.size}</td>
                           <td className="py-2">{formatDate(v.uploaded_at)}</td>
                           <td className="py-2 text-right">
-                            <Button variant="ghost" size="sm" onClick={() => handleDownload(file, v.version)}>
-                              <Download className="h-3.5 w-3.5" />
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busyId === file.id}
+                                title={t("correspondence", "download")}
+                                onClick={() => handleDownload(file, v.version)}
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busyId === file.id || !previewable}
+                                title={t("correspondence", "viewInline")}
+                                onClick={() => handleView(file, v.version)}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -355,7 +454,7 @@ export function FilesClient({
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Dosya Düzenle</DialogTitle>
+            <DialogTitle>{t("files", "editFile")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleEdit} className="space-y-4">
             <div className="space-y-2">
@@ -368,17 +467,17 @@ export function FilesClient({
                 <option value="">Genel Dosyalar</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {projectDisplayName(p)}
                   </option>
                 ))}
               </Select>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={uploading}>
-                {uploading ? "Kaydediliyor..." : "Kaydet"}
+                {uploading ? t("common", "saving") : t("common", "save")}
               </Button>
             </DialogFooter>
           </form>
@@ -388,7 +487,7 @@ export function FilesClient({
       <Dialog open={versionOpen} onOpenChange={setVersionOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Yeni Sürüm Yükle</DialogTitle>
+            <DialogTitle>{t("files", "uploadVersion")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleVersionUpload} className="space-y-4">
             <p className="text-sm text-muted-foreground">{versionFile?.name}</p>
@@ -402,15 +501,15 @@ export function FilesClient({
                 value={versionNote}
                 onChange={(e) => setVersionNote(e.target.value)}
                 required
-                placeholder="Bu sürümde neler değişti?"
+                placeholder={t("files", "versionNotePh")}
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setVersionOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={uploading}>
-                {uploading ? "Yükleniyor..." : "Yükle"}
+                {uploading ? t("files", "uploading") : t("common", "upload")}
               </Button>
             </DialogFooter>
           </form>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Eye, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isPreviewableFile } from "@/lib/file-preview";
 import { portalApi } from "@/lib/portal-client";
 import { formatDate } from "@/lib/utils";
 import type { Subcontractor, SubcontractorContract } from "@/types";
@@ -27,7 +28,7 @@ export function ProjectSubcontractorContracts({
   const contracts = item.contracts || [];
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const addContract = async (event: React.FormEvent) => {
@@ -44,47 +45,69 @@ export function ProjectSubcontractorContracts({
       onChange([created, ...contracts]);
       setNote("");
       if (fileRef.current) fileRef.current.value = "";
-      toast.success("Sözleşme eklendi");
+      toast.success(t("projects", "contractAdded"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Sözleşme eklenemedi");
+      toast.error(error instanceof Error ? error.message : t("projects", "contractAddFailed"));
     } finally {
       setSaving(false);
     }
   };
 
   const download = async (contract: SubcontractorContract) => {
-    setDownloadingId(contract.id);
+    setBusyId(contract.id);
     try {
       await portalApi.downloadSubcontractorContract(contract.id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "İndirilemedi");
+      toast.error(error instanceof Error ? error.message : t("correspondence", "downloadFailed"));
     } finally {
-      setDownloadingId(null);
+      setBusyId(null);
+    }
+  };
+
+  const view = async (contract: SubcontractorContract) => {
+    if (!isPreviewableFile({ name: contract.file_name })) {
+      toast.error(t("correspondence", "viewFailed"));
+      return;
+    }
+    const preview = window.open("", "_blank");
+    if (!preview) {
+      toast.error(t("correspondence", "viewBlocked"));
+      return;
+    }
+    setBusyId(contract.id);
+    try {
+      preview.document.title = t("correspondence", "viewInline");
+      await portalApi.viewSubcontractorContract(contract.id, preview);
+    } catch (error) {
+      if (!preview.closed) preview.close();
+      toast.error(error instanceof Error ? error.message : t("correspondence", "viewFailed"));
+    } finally {
+      setBusyId(null);
     }
   };
 
   const remove = async (contract: SubcontractorContract) => {
-    if (!window.confirm("Bu sözleşme silinsin mi?")) return;
+    if (!window.confirm(t("projects", "contractDeleteConfirm"))) return;
     try {
       await portalApi.deleteSubcontractorContract(projectId, item.id, contract.id);
       onChange(contracts.filter((row) => row.id !== contract.id));
-      toast.success("Sözleşme silindi");
+      toast.success(t("projects", "contractDeleted"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3">
-      <p className="text-sm font-medium">Sözleşmeler</p>
+      <p className="text-sm font-medium">{t("projects", "contracts")}</p>
       {contracts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Henüz sözleşme yok.</p>
+        <p className="text-sm text-muted-foreground">{t("projects", "noContracts")}</p>
       ) : (
         <div className="divide-y overflow-hidden rounded-md border">
           {contracts.map((contract) => (
             <div key={contract.id} className="flex items-start gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{contract.file_name || "Sözleşme"}</p>
+                <p className="truncate text-sm font-medium">{contract.file_name || t("projects", "contractLabel")}</p>
                 <p className="text-sm text-muted-foreground">{contract.note || "—"}</p>
                 <p className="text-xs text-muted-foreground">
                   {[
@@ -95,16 +118,30 @@ export function ProjectSubcontractorContracts({
                     .join(" · ")}
                 </p>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={downloadingId === contract.id}
-                onClick={() => download(contract)}
-              >
-                <Download className="mr-1 h-4 w-4" />
-                {downloadingId === contract.id ? "..." : "İndir"}
-              </Button>
+              <div className="flex shrink-0 flex-wrap items-center gap-1">
+                {isPreviewableFile({ name: contract.file_name }) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyId === contract.id}
+                    onClick={() => view(contract)}
+                  >
+                    <Eye className="mr-1 h-4 w-4" />
+                    {t("correspondence", "viewInline")}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busyId === contract.id}
+                  onClick={() => download(contract)}
+                >
+                  <Download className="mr-1 h-4 w-4" />
+                  {t("common", "download")}
+                </Button>
+              </div>
               {canManage ? (
                 <Button
                   type="button"
@@ -131,7 +168,7 @@ export function ProjectSubcontractorContracts({
             <Input ref={fileRef} type="file" required />
           </div>
           <Button type="submit" size="sm" disabled={saving}>
-            {saving ? "Ekleniyor..." : "Sözleşme ekle"}
+            {saving ? t("projects", "addContracting") : t("projects", "addContract")}
           </Button>
         </form>
       ) : null}

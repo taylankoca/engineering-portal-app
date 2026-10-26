@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { LoadingText } from "@/components/shared/loading-text";
 import { TasksClient } from "./tasks-client";
 import { getAuthToken, getSessionUser } from "@/lib/auth";
 import { dataService } from "@/lib/data-service";
@@ -11,11 +13,13 @@ export default async function TasksPage() {
     dataService.getProjects(token),
   ]);
   return (
-    <TasksClient
-      tasks={tasks}
-      users={users}
-      projects={projects}
-      viewerId={viewer?.id ?? null}
-    />
+    <Suspense fallback={<LoadingText />}>
+      <TasksClient
+        tasks={tasks}
+        users={users}
+        projects={projects}
+        viewerId={viewer?.id ?? null}
+      />
+    </Suspense>
   );
 }

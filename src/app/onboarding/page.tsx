@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -238,6 +239,7 @@ export default function OnboardingPage() {
       for (const asset of pending) {
         const formData = new FormData();
         formData.set("name", asset.name);
+        formData.set("description", asset.description || "");
         if (asset.photoFile) {
           formData.set("photo", asset.photoFile);
         }
@@ -453,7 +455,7 @@ function PersonalStep({
     [t]
   );
   const selectedLocation = matchWorkLocation(user?.location);
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, control, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(personalSchema),
     defaultValues: {
       birthday: user?.birthday || "",
@@ -504,7 +506,19 @@ function PersonalStep({
         </div>
         <div className="space-y-2">
           <Label>{t("onboarding", "phone")}</Label>
-          <Input placeholder={t("onboarding", "phoneHint")} {...register("phone")} />
+          <Controller
+            name="phone"
+            control={control}
+            render={({ field }) => (
+              <PhoneInput
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                name={field.name}
+                placeholder={t("onboarding", "phoneHint")}
+              />
+            )}
+          />
           {errors.phone && <p className="text-xs text-destructive">{errors.phone.message as string}</p>}
         </div>
         <div className="space-y-2">
@@ -610,7 +624,7 @@ function EmergencyStep({
 }) {
   const { t } = useI18n();
   const emergencySchema = useMemo(() => buildEmergencySchema(t("common", "required")), [t]);
-  const { register, handleSubmit } = useForm({
+  const { register, control, handleSubmit } = useForm({
     resolver: zodResolver(emergencySchema),
     defaultValues: {
       emergency_contact_name: user?.emergency_contact_name || "",
@@ -626,7 +640,19 @@ function EmergencyStep({
       </div>
       <div className="space-y-2">
         <Label>{t("onboarding", "phone")}</Label>
-        <Input {...register("emergency_contact_phone")} />
+        <Controller
+          name="emergency_contact_phone"
+          control={control}
+          render={({ field }) => (
+            <PhoneInput
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              name={field.name}
+              placeholder={t("onboarding", "phoneHint")}
+            />
+          )}
+        />
       </div>
       <StepActions onBack={onBack} disabled={disabled} />
     </form>
@@ -701,6 +727,7 @@ function DocumentsStep({
 type PendingAsset = {
   id: string;
   name: string;
+  description?: string;
   photoFile?: File;
   photoPreview?: string;
 };
@@ -719,6 +746,7 @@ function InventoryStep({
   const { t } = useI18n();
   const [pending, setPending] = useState<PendingAsset[]>([]);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
@@ -743,11 +771,13 @@ function InventoryStep({
       {
         id,
         name: trimmed,
+        description: description.trim() || undefined,
         photoFile: photoFile || undefined,
         photoPreview: photoPreview || undefined,
       },
     ]);
     setName("");
+    setDescription("");
     setPhotoFile(null);
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setPhotoPreview(null);
@@ -794,7 +824,14 @@ function InventoryStep({
                     📷
                   </div>
                 )}
-                <span>{item.name}</span>
+                <div className="min-w-0">
+                  <span>{item.name}</span>
+                  {item.description ? (
+                    <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                      {item.description}
+                    </pre>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -809,6 +846,16 @@ function InventoryStep({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("onboarding", "assetExample")}
+          />
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="asset-description">{t("fields", "description")}</Label>
+          <Textarea
+            id="asset-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={6}
+            className="font-mono text-sm"
           />
         </div>
         <div className="space-y-2">
@@ -857,7 +904,14 @@ function InventoryStep({
                       📷
                     </div>
                   )}
-                  <span>{asset.name}</span>
+                  <div className="min-w-0">
+                    <span>{asset.name}</span>
+                    {asset.description ? (
+                      <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                        {asset.description}
+                      </pre>
+                    ) : null}
+                  </div>
                 </div>
                 <Button
                   type="button"

@@ -6,7 +6,7 @@ import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,12 +19,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn, getInitials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { portalApi } from "@/lib/portal-client";
 import { useI18n } from "@/i18n/context";
 import type { User } from "@/types";
 
 const TURKISH_ALPHABET = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".split("");
+
+function nameInitial(value: string) {
+  return value.trim().charAt(0).toLocaleUpperCase("tr-TR");
+}
 
 function withCurrentUser(users: User[], currentUser?: User | null) {
   if (!currentUser?.id) return users;
@@ -46,7 +50,6 @@ export function PeopleClient({
   const [users, setUsers] = useState(() => withCurrentUser(initialUsers, currentUser));
   const [search, setSearch] = useState("");
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
-  const [showInactive, setShowInactive] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteFirstName, setInviteFirstName] = useState("");
@@ -57,7 +60,7 @@ export function PeopleClient({
     const q = search.toLowerCase();
     return users
       .filter((u) => {
-        if (!showInactive && u.is_active === 0) return false;
+        if (u.is_active === 0) return false;
         const matchesSearch =
           !q ||
           u.first_name.toLowerCase().includes(q) ||
@@ -68,19 +71,25 @@ export function PeopleClient({
           u.email.toLowerCase().includes(q);
         const matchesLetter =
           !activeLetter ||
-          u.last_name.charAt(0).toLocaleUpperCase("tr-TR") === activeLetter;
+          nameInitial(u.first_name) === activeLetter ||
+          nameInitial(u.last_name) === activeLetter;
         return matchesSearch && matchesLetter;
       })
       .sort((a, b) => a.last_name.localeCompare(b.last_name, "tr"));
-  }, [users, search, activeLetter, showInactive]);
+  }, [users, search, activeLetter]);
 
   const availableLetters = useMemo(() => {
-    return new Set(
-      users
-        .filter((u) => showInactive || u.is_active !== 0)
-        .map((u) => u.last_name.charAt(0).toLocaleUpperCase("tr-TR"))
-    );
-  }, [users, showInactive]);
+    const letters = new Set<string>();
+    users
+      .filter((u) => u.is_active !== 0)
+      .forEach((u) => {
+        const first = nameInitial(u.first_name);
+        const last = nameInitial(u.last_name);
+        if (first) letters.add(first);
+        if (last) letters.add(last);
+      });
+    return letters;
+  }, [users]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,9 +143,7 @@ export function PeopleClient({
       {currentUser?.id && (
         <Card>
           <CardContent className="flex items-center gap-4 p-4">
-            <Avatar className="h-12 w-12">
-              <AvatarFallback>{getInitials(currentUser.first_name, currentUser.last_name)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar user={currentUser} className="h-12 w-12" />
             <div className="min-w-0 flex-1">
               <p className="font-medium">
                 {currentUser.first_name} {currentUser.last_name}
@@ -158,22 +165,11 @@ export function PeopleClient({
         </Card>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={t("people", "search")}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(e) => setShowInactive(e.target.checked)}
-            className="rounded border"
-          />
-          {t("people", "showInactive")}
-        </label>
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder={t("people", "search")}
+      />
 
       <div className="flex flex-wrap justify-center gap-1.5 border-y py-4">
         <button
@@ -206,6 +202,7 @@ export function PeopleClient({
         <table className="w-full text-left text-sm">
           <thead className="border-b bg-muted/50">
             <tr>
+              <th className="w-12 px-3 py-3 text-right tabular-nums text-muted-foreground">#</th>
               <th className="px-4 py-3">{t("people", "member")}</th>
               <th className="px-4 py-3">{t("people", "firstName")}</th>
               <th className="px-4 py-3">{t("people", "lastName")}</th>
@@ -217,7 +214,7 @@ export function PeopleClient({
             </tr>
           </thead>
           <tbody>
-            {filtered.map((user) => (
+            {filtered.map((user, index) => (
               <tr
                 key={user.id}
                 className={cn(
@@ -227,12 +224,11 @@ export function PeopleClient({
                 )}
                 onClick={() => router.push(`/people/${user.id}`)}
               >
+                <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">
+                  {index + 1}
+                </td>
                 <td className="px-4 py-3">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="text-[10px]">
-                      {getInitials(user.first_name, user.last_name)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar user={user} className="h-8 w-8" fallbackClassName="text-[10px]" />
                 </td>
                 <td className="px-4 py-3 font-medium">{user.first_name}</td>
                 <td className="px-4 py-3">{user.last_name}</td>

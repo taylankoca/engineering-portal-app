@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { getAppDateLocale } from "@/i18n/date-locale";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -17,39 +18,42 @@ function parseAppDate(date: string): Date {
   return new Date(normalized);
 }
 
-export function formatDate(date: string | null | undefined, locale = "tr-TR") {
+export function formatDate(date: string | null | undefined, locale?: string) {
   if (!date) return "—";
   const parsed = parseAppDate(date);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return parsed.toLocaleDateString(locale);
+  return parsed.toLocaleDateString(locale || getAppDateLocale());
 }
 
-/** Trello-style activity timestamp: `12 Eyl 2025 19:10` */
-export function formatActivityDate(date: string | null | undefined) {
+export function formatDateTime(date: string | null | undefined, locale?: string) {
+  if (!date) return "—";
+  const parsed = parseAppDate(date);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString(locale || getAppDateLocale(), {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+/** Trello-style activity timestamp, locale-aware. */
+export function formatActivityDate(date: string | null | undefined, locale?: string) {
   if (!date) return "—";
   const d = parseAppDate(date);
   if (Number.isNaN(d.getTime())) return "—";
-
-  const months = [
-    "Oca",
-    "Şub",
-    "Mar",
-    "Nis",
-    "May",
-    "Haz",
-    "Tem",
-    "Ağu",
-    "Eyl",
-    "Eki",
-    "Kas",
-    "Ara",
-  ];
-  const day = d.getDate();
-  const month = months[d.getMonth()];
-  const year = d.getFullYear();
-  const hours = String(d.getHours()).padStart(2, "0");
-  const minutes = String(d.getMinutes()).padStart(2, "0");
-  return `${day} ${month} ${year} ${hours}:${minutes}`;
+  return d.toLocaleString(locale || getAppDateLocale(), {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }
 
 export function formatTaskWhen(value?: string | null): string {

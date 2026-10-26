@@ -11,10 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { projectDisplayName } from "@/lib/project-label";
 import { portalApi } from "@/lib/portal-client";
 import type { Communication, Project } from "@/types";
 
@@ -69,7 +71,7 @@ export function CommunicationFormDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectId || !subject.trim()) {
-      toast.error("Proje ve konu zorunludur");
+      toast.error(t("correspondence", "projectSubjectRequired"));
       return;
     }
     setSaving(true);
@@ -118,10 +120,10 @@ export function CommunicationFormDialog({
             : await portalApi.createCommunication(payload);
       }
       onSaved(result.communication as Communication);
-      toast.success(isEdit ? "Yazışma güncellendi" : "Yazışma eklendi");
+      toast.success(isEdit ? t("correspondence", "updated") : t("correspondence", "created"));
       onOpenChange(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kaydedilemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -131,7 +133,7 @@ export function CommunicationFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Yazışmayı Düzenle" : "Yeni Yazışma"}</DialogTitle>
+          <DialogTitle>{isEdit ? t("correspondence", "editTitle") : t("correspondence", "newTitle")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -141,10 +143,10 @@ export function CommunicationFormDialog({
               onChange={(e) => setProjectId(e.target.value)}
               disabled={isEdit}
             >
-              <option value="">Seçiniz</option>
+              <option value="">{t("common", "select")}</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {projectDisplayName(p)}
                 </option>
               ))}
             </Select>
@@ -162,7 +164,7 @@ export function CommunicationFormDialog({
             </div>
             <div className="space-y-2">
               <Label>{t("fields", "date")}</Label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
           <div className="space-y-2">
@@ -181,13 +183,13 @@ export function CommunicationFormDialog({
             <div className="space-y-2">
               <Label>{t("fields", "kind")}</Label>
               <Select value={commtype} onChange={(e) => setCommtype(e.target.value)}>
-                <option value="">Seçiniz</option>
-                <option value="hakedis">Hakediş</option>
-                <option value="program">İş Programı</option>
-                <option value="personel">Personel</option>
-                <option value="teknik">Teknik</option>
-                <option value="gorus">Görüş</option>
-                <option value="diger">Diğer</option>
+                <option value="">{t("common", "select")}</option>
+                <option value="hakedis">{t("correspondence", "typeProgress")}</option>
+                <option value="program">{t("correspondence", "typeSchedule")}</option>
+                <option value="personel">{t("correspondence", "typePersonnelShort")}</option>
+                <option value="teknik">{t("correspondence", "typeTechnicalShort")}</option>
+                <option value="gorus">{t("correspondence", "typeOpinion")}</option>
+                <option value="diger">{t("common", "other")}</option>
               </Select>
             </div>
           </div>
@@ -205,10 +207,10 @@ export function CommunicationFormDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              İptal
+              {t("common", "cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Kaydediliyor..." : "Kaydet"}
+              {saving ? t("common", "saving") : t("common", "save")}
             </Button>
           </DialogFooter>
         </form>

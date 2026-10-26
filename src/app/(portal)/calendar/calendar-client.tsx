@@ -30,6 +30,8 @@ export function CalendarClient({
           color: event.color,
           layerId: event.layer_id,
           allDay: event.all_day,
+          description: event.description || null,
+          link: event.link || null,
         }))}
       />
     </div>

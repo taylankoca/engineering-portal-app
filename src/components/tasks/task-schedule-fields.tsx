@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n/context";
@@ -28,7 +29,7 @@ export function TaskScheduleFields({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-2">
         <Label>{t("fields", "startDate")}</Label>
-        <Input type="date" value={startDate} onChange={(event) => onStartDate(event.target.value)} />
+        <DateInput value={startDate} onChange={(event) => onStartDate(event.target.value)} />
       </div>
       <div className="space-y-2">
         <Label>{t("fields", "startTime")}</Label>
@@ -41,7 +42,7 @@ export function TaskScheduleFields({
       </div>
       <div className="space-y-2">
         <Label>{t("fields", "dueDate")} *</Label>
-        <Input type="date" value={endDate} required onChange={(event) => onEndDate(event.target.value)} />
+        <DateInput value={endDate} required onChange={(event) => onEndDate(event.target.value)} />
       </div>
       <div className="space-y-2">
         <Label>{t("fields", "dueTime")}</Label>

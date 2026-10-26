@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -66,7 +67,7 @@ export function ProjectFormDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error("Proje adı zorunludur");
+      toast.error(t("projects", "nameRequired"));
       return;
     }
     setSaving(true);
@@ -91,10 +92,10 @@ export function ProjectFormDialog({
         : await portalApi.createProject(payload);
       const saved = result.project as Project;
       onSaved(saved);
-      toast.success(result.message || (isEdit ? "Proje güncellendi" : "Proje oluşturuldu"));
+      toast.success(result.message || (isEdit ? t("projects", "projectUpdated") : t("projects", "projectCreated")));
       onOpenChange(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kaydedilemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -170,11 +171,11 @@ export function ProjectFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>{t("fields", "start")}</Label>
-              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              <DateInput value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>{t("fields", "end")}</Label>
-              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              <DateInput value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>
           </div>
           <div className="space-y-2">
@@ -183,10 +184,10 @@ export function ProjectFormDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              İptal
+              {t("common", "cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Kaydediliyor..." : "Kaydet"}
+              {saving ? t("common", "saving") : t("common", "save")}
             </Button>
           </DialogFooter>
         </form>

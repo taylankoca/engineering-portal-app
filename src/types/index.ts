@@ -41,6 +41,27 @@ export interface ProjectMember {
   user?: User | null;
 }
 
+export interface ProjectSiteMember {
+  id: number;
+  project_site_id: number;
+  user_id: number;
+  role: "manager" | "member";
+  user?: User | null;
+  created_at?: string | null;
+}
+
+export interface ProjectSite {
+  id: number;
+  project_id: number;
+  name: string;
+  slug: string;
+  address?: string | null;
+  location?: string | null;
+  members?: ProjectSiteMember[];
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 export interface Project {
   id: number;
   name: string;
@@ -51,9 +72,12 @@ export interface Project {
   client?: string;
   location?: string;
   physical_progress?: number;
+  physical_progress_in_progress?: number;
   financial_progress?: number;
+  can_view_progress?: boolean;
   cover_image?: string | null;
   members: ProjectMember[];
+  sites?: ProjectSite[];
   subcontractors?: Subcontractor[];
   comments?: ProjectComment[];
   worklogs?: ProjectWorklog[];
@@ -142,6 +166,12 @@ export interface CommunicationFileInfo {
   available?: boolean;
 }
 
+export interface CommunicationTag {
+  key: string;
+  label: string;
+  color: string;
+}
+
 export interface Communication {
   id: number;
   project_id?: number | null;
@@ -153,12 +183,14 @@ export interface Communication {
   document_at?: string | null;
   commtype?: string | null;
   summary?: string | null;
+  tags?: CommunicationTag[];
+  can_tag?: boolean;
   letter_file?: CommunicationFileInfo | null;
   attachment_files?: CommunicationFileInfo[];
   attachment_url?: string | null;
   file_url?: string | null;
   attachment_urls?: string[];
-  project?: { id: number; name: string } | null;
+  project?: { id: number; name: string; alter_no?: string | null } | null;
 }
 
 export interface CommunicationWritePayload {
@@ -198,7 +230,7 @@ export interface Task {
   can_transition?: boolean;
   can_manage?: boolean;
   user?: User | null;
-  project?: { id: number; name: string };
+  project?: { id: number; name: string; alter_no?: string | null };
 }
 
 export interface Tasklist {
@@ -242,6 +274,9 @@ export interface PortalFile {
   type: string;
   project_id?: number | null;
   project_name?: string | null;
+  user_id?: number | null;
+  can_manage?: boolean;
+  can_upload_version?: boolean;
   versions: FileVersion[];
   updated_at: string;
   file_url?: string | null;
@@ -309,6 +344,20 @@ export interface SubmissionBuckets {
   my_actions: FormSubmission[];
 }
 
+export interface WorkPlanEntry {
+  id: number;
+  kind: "note" | "return" | "resubmit" | "approve" | string;
+  body?: string | null;
+  happened_on?: string | null;
+  approval_days?: number | null;
+  approved_on?: string | null;
+  submitted_on?: string | null;
+  previous_approval_days?: number | null;
+  previous_approved_on?: string | null;
+  user_name?: string | null;
+  created_at?: string | null;
+}
+
 export interface WorkPlanItem {
   id: number;
   project_id: number;
@@ -316,6 +365,21 @@ export interface WorkPlanItem {
   task: string;
   status: "pending" | "in_progress" | "completed" | "cancelled";
   due_date?: string | null;
+  start_date?: string | null;
+  start_actual_on?: string | null;
+  item_no?: string | null;
+  weight_percent?: number | null;
+  amount?: number | null;
+  delivery_days?: number | null;
+  submitted_on?: string | null;
+  submitted_actual_on?: string | null;
+  approval_days?: number | null;
+  approved_on?: string | null;
+  approved_actual_on?: string | null;
+  elapsed_days?: number | null;
+  row_kind?: string | null;
+  program_sort?: number | null;
+  entries?: WorkPlanEntry[];
 }
 
 export interface WorkPlanWritePayload {
@@ -427,6 +491,7 @@ export interface CalendarEvent {
   end: string | null;
   all_day?: boolean;
   description?: string | null;
+  link?: string | null;
   color?: string;
 }
 
@@ -461,7 +526,7 @@ export interface GlobalWorklog {
   description?: string | null;
   worked_at?: string | null;
   user?: { first_name?: string; last_name?: string } | null;
-  project?: { id: number; name?: string } | null;
+  project?: { id: number; name?: string; alter_no?: string | null } | null;
 }
 
 export interface DashboardActivity {
@@ -485,8 +550,11 @@ export interface DashboardCharts {
 
 export interface Notification {
   id: number;
+  type?: string | null;
   title: string;
+  body?: string | null;
   message?: string | null;
+  level?: "action" | "info" | null;
   read: boolean;
   created_at: string;
   link?: string | null;
@@ -501,12 +569,23 @@ export interface TaskComment {
   user?: Pick<User, "id" | "first_name" | "last_name">;
 }
 
+export type SearchHitType = "project" | "person" | "communication" | "file" | "task";
+
+export interface SearchHit {
+  type: SearchHitType;
+  id: number;
+  title: string;
+  subtitle?: string | null;
+  href: string;
+}
+
 export interface SearchResults {
   projects?: Project[];
   users?: User[];
   files?: PortalFile[];
   communications?: Communication[];
   tasks?: Task[];
+  items?: SearchHit[];
 }
 
 export interface HealthStatus {
@@ -524,6 +603,39 @@ export interface AuditEntry {
   entity_id: number;
   user_name?: string | null;
   created_at: string;
+}
+
+export interface ApiRequestLogEntry {
+  id: number;
+  user_id?: number | null;
+  user_email?: string | null;
+  user_name?: string | null;
+  method: string;
+  path: string;
+  query_string?: string | null;
+  status_code?: number | null;
+  duration_ms?: number | null;
+  ip?: string | null;
+  user_agent?: string | null;
+  request_body?: string | null;
+  created_at?: string | null;
+}
+
+export interface ApiRequestLogGroup {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface ApiRequestLogsResult {
+  logs: ApiRequestLogEntry[];
+  groups: ApiRequestLogGroup[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    group_by?: string;
+  };
 }
 
 export interface LoginResponse {

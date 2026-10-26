@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -24,8 +23,11 @@ import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { portalApi } from "@/lib/portal-client";
-import { getInitials } from "@/lib/utils";
+import { projectDisplayName } from "@/lib/project-label";
+import { computePhysicalProgress } from "@/lib/work-plan-progress";
+import { usePortalAccess } from "@/components/layout/access-context";
 import { useI18n } from "@/i18n/context";
+import { membersWithPhotos, withPhotoUrl } from "@/lib/user-photos";
 import { ProjectCommentsTab } from "./project-comments-tab";
 import { ProjectCorrespondenceTab } from "./project-correspondence-tab";
 import { ProjectFilesTab } from "./project-files-tab";
@@ -33,6 +35,7 @@ import { ProjectHistoryTab } from "./project-history-tab";
 import { ProjectTasksTab } from "./project-tasks-tab";
 import { ProjectWorkPlanTab } from "./project-work-plan-tab";
 import { ProjectSubcontractorContracts } from "./project-subcontractor-contracts";
+import { ProjectSitesTab } from "./project-sites-tab";
 import { ProjectWorklogsTab } from "./project-worklogs-tab";
 import type {
   Communication,
@@ -85,6 +88,7 @@ export function ProjectDetailClient({
   const router = useRouter();
   const { t } = useI18n();
   const [project, setProject] = useState(initialProject);
+  const [planItems, setPlanItems] = useState(workPlan);
   const [editOpen, setEditOpen] = useState(false);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [newUserId, setNewUserId] = useState("");
@@ -93,18 +97,32 @@ export function ProjectDetailClient({
   const [addSubcontractorOpen, setAddSubcontractorOpen] = useState(false);
   const [newSubcontractorId, setNewSubcontractorId] = useState("");
   const [addingSubcontractor, setAddingSubcontractor] = useState(false);
+  const physical = useMemo(() => computePhysicalProgress(planItems), [planItems]);
 
   useEffect(() => {
     setProject(initialProject);
   }, [initialProject]);
 
-  const managers = (project.members || []).filter(
+  useEffect(() => {
+    setPlanItems(workPlan);
+  }, [workPlan]);
+
+  const rosterMembers = useMemo(
+    () => membersWithPhotos(project.members, allUsers),
+    [project.members, allUsers],
+  );
+  const managers = rosterMembers.filter(
     (member) => String(member.role || "").toLowerCase() === "admin"
   );
-  const canSeeAllWorklogs = managers.some((member) => samePerson(member.user_id, member.user?.id, viewerId));
+  const isProjectManager = managers.some((member) => samePerson(member.user_id, member.user?.id, viewerId));
+  const { canManageSubcontractors, canEditRecords } = usePortalAccess();
+  // Proje yöneticisi + Yönetim + Bilgi Teknolojileri: ekibin çalışma saatlerini görür.
+  const canSeeAllWorklogs = isProjectManager || canEditRecords;
+  // Proje yöneticisi kendi projesinde taşeron bağlar/düzenler; Yönetim/BT her yerde.
+  const canManageProjectSubcontractors = isProjectManager || canManageSubcontractors;
   const managerIds = managers.map((member) => Number(member.user_id || member.user?.id)).filter((id) => id > 0);
   const assigneeUsers = useMemo(() => {
-    const roster = (project.members || [])
+    const roster = rosterMembers
       .map((member) => member.user)
       .filter((user): user is User => Boolean(user?.id));
     const seen = new Set(roster.map((user) => Number(user.id)));
@@ -114,9 +132,9 @@ export function ProjectDetailClient({
       const rank = (user: User) => (managerSet.has(Number(user.id)) ? 0 : 1);
       return rank(a) - rank(b) || `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`, "tr");
     });
-  }, [project.members, allUsers, managerIds]);
-  const members = (project.members || []).filter((m) => m.role === "member");
-  const memberUserIds = new Set((project.members || []).map((m) => m.user_id));
+  }, [rosterMembers, allUsers, managerIds]);
+  const members = rosterMembers.filter((m) => m.role === "member");
+  const memberUserIds = new Set(rosterMembers.map((m) => m.user_id));
   const availableUsers = allUsers.filter((u) => !memberUserIds.has(u.id) && u.is_active !== 0);
   const linkedSubcontractors = project.subcontractors || [];
   const linkedSubcontractorIds = new Set(linkedSubcontractors.map((item) => item.id));
@@ -144,10 +162,10 @@ export function ProjectDetailClient({
       setAddMemberOpen(false);
       setNewUserId("");
       setNewRole("member");
-      toast.success("Üye eklendi");
+      toast.success(t("projects", "memberAdded"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Üye eklenemedi");
+      toast.error(error instanceof Error ? error.message : t("projects", "memberAddFailed"));
     } finally {
       setAddingMember(false);
     }
@@ -160,10 +178,10 @@ export function ProjectDetailClient({
         ...prev,
         members: prev.members.map((m) => (m.id === member.id ? { ...m, role } : m)),
       }));
-      toast.success("Rol güncellendi");
+      toast.success(t("projects", "roleUpdated"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Rol güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("projects", "roleUpdateFailed"));
     }
   };
 
@@ -176,10 +194,10 @@ export function ProjectDetailClient({
         ...prev,
         members: prev.members.filter((m) => m.id !== member.id),
       }));
-      toast.success("Üye çıkarıldı");
+      toast.success(t("projects", "memberRemoved"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Üye çıkarılamadı");
+      toast.error(error instanceof Error ? error.message : t("projects", "memberRemoveFailed"));
     }
   };
 
@@ -196,36 +214,43 @@ export function ProjectDetailClient({
       }));
       setAddSubcontractorOpen(false);
       setNewSubcontractorId("");
-      toast.success("Taşeron projeye bağlandı");
+      toast.success(t("projects", "subcontractorLinked"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Taşeron bağlanamadı");
+      toast.error(error instanceof Error ? error.message : t("projects", "subcontractorLinkFailed"));
     } finally {
       setAddingSubcontractor(false);
     }
   };
 
   const handleDetachSubcontractor = async (item: Subcontractor) => {
-    if (!window.confirm(`${subcontractorLabel(item)} projeden çıkarılsın mı? Rehber kaydı silinmez.`)) return;
+    if (
+      !window.confirm(
+        t("projects", "detachSubConfirm", {
+          name: subcontractorLabel(item),
+          guide: t("projects", "guideRecord"),
+        })
+      )
+    ) {
+      return;
+    }
     try {
       await portalApi.detachProjectSubcontractor(project.id, item.id);
       setProject((prev) => ({
         ...prev,
         subcontractors: (prev.subcontractors || []).filter((s) => s.id !== item.id),
       }));
-      toast.success("Taşeron projeden çıkarıldı");
+      toast.success(t("projects", "subcontractorUnlinked"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Taşeron çıkarılamadı");
+      toast.error(error instanceof Error ? error.message : t("projects", "subcontractorUnlinkFailed"));
     }
   };
 
   const renderMemberCard = (m: ProjectMember) => (
     <Card key={m.id}>
       <CardContent className="flex items-center gap-3 p-4">
-        <Avatar>
-          <AvatarFallback>{getInitials(m.user?.first_name, m.user?.last_name)}</AvatarFallback>
-        </Avatar>
+        <UserAvatar user={withPhotoUrl(m.user, allUsers) || m.user} />
         <div className="flex-1">
           <p className="font-medium">
             {m.user?.first_name} {m.user?.last_name}
@@ -262,9 +287,8 @@ export function ProjectDetailClient({
         Projeler
       </Link>
 
-      <PageHeader title={project.name} subtitle={project.description || undefined}>
+      <PageHeader title={projectDisplayName(project)} subtitle={project.description || undefined}>
         <div className="flex items-center gap-2">
-          {project.alter_no && <Badge variant="info">{project.alter_no}</Badge>}
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil className="mr-1 h-4 w-4" />
             Düzenle
@@ -272,30 +296,54 @@ export function ProjectDetailClient({
         </div>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("projects", "physicalProgress")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-2 flex justify-between text-sm">
-              <span>{project.physical_progress || 0}%</span>
-            </div>
-            <Progress value={project.physical_progress || 0} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("projects", "financialProgress")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-2 flex justify-between text-sm">
-              <span>{project.financial_progress || 0}%</span>
-            </div>
-            <Progress value={project.financial_progress || 0} className="[&>div]:bg-green-600" />
-          </CardContent>
-        </Card>
-      </div>
+      {project.can_view_progress ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("projects", "physicalProgress")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-2 flex justify-between text-sm">
+                <span>{physical.completedPercent}%</span>
+                {physical.inProgressPercent > 0 ? (
+                  <span className="text-muted-foreground">
+                    {t("projects", "inProgressShare")}: {physical.inProgressPercent}%
+                  </span>
+                ) : null}
+              </div>
+              <div
+                className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={physical.completedPercent}
+              >
+                <div className="absolute inset-y-0 left-0 flex w-full">
+                  <div
+                    className="h-full bg-green-600 transition-all"
+                    style={{ width: `${Math.min(100, Math.max(0, physical.completedPercent))}%` }}
+                  />
+                  <div
+                    className="h-full bg-amber-500 transition-all"
+                    style={{ width: `${Math.min(100 - physical.completedPercent, Math.max(0, physical.inProgressPercent))}%` }}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("projects", "financialProgress")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-2 flex justify-between text-sm">
+                <span>{project.financial_progress || 0}%</span>
+              </div>
+              <Progress value={project.financial_progress || 0} />
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
         <div>
@@ -313,9 +361,10 @@ export function ProjectDetailClient({
       </div>
 
       <Tabs defaultValue="workplan">
-        <TabsList className="flex h-auto flex-wrap">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start">
           <TabsTrigger value="workplan">{t("projects", "workPlan")}</TabsTrigger>
-          <TabsTrigger value="team">Ekip</TabsTrigger>
+          <TabsTrigger value="team">{t("projects", "tabTeam")}</TabsTrigger>
+          <TabsTrigger value="sites">{t("projects", "tabSites")}</TabsTrigger>
           <TabsTrigger value="subcontractors">{t("nav", "subcontractors")}</TabsTrigger>
           <TabsTrigger value="comments">Yorumlar</TabsTrigger>
           <TabsTrigger value="worklogs">{t("nav", "workLogs")}</TabsTrigger>
@@ -326,14 +375,18 @@ export function ProjectDetailClient({
         </TabsList>
 
         <TabsContent value="workplan" className="mt-4">
-          <ProjectWorkPlanTab projectId={project.id} initialItems={workPlan} />
+          <ProjectWorkPlanTab
+            projectId={project.id}
+            initialItems={planItems}
+            onItemsChange={setPlanItems}
+          />
         </TabsContent>
 
         <TabsContent value="team" className="mt-4 space-y-6">
           <div className="flex justify-end">
             <Button size="sm" onClick={() => setAddMemberOpen(true)}>
               <Plus className="mr-1 h-4 w-4" />
-              Üye Ekle
+              {t("projects", "addMember")}
             </Button>
           </div>
           {managers.length > 0 && (
@@ -350,19 +403,30 @@ export function ProjectDetailClient({
               {members.length > 0 ? (
                 members.map(renderMemberCard)
               ) : (
-                <p className="text-sm text-muted-foreground">Henüz üye yok.</p>
+                <p className="text-sm text-muted-foreground">{t("projects", "noMembers")}</p>
               )}
             </div>
           </div>
         </TabsContent>
 
+        <TabsContent value="sites" className="mt-4">
+          <ProjectSitesTab
+            projectId={project.id}
+            initialSites={project.sites || []}
+            projectMembers={rosterMembers}
+            canManage={isProjectManager || canEditRecords}
+          />
+        </TabsContent>
+
         <TabsContent value="subcontractors" className="mt-4 space-y-4">
+          {canManageProjectSubcontractors ? (
           <div className="flex justify-end">
             <Button size="sm" onClick={() => setAddSubcontractorOpen(true)}>
               <Plus className="mr-1 h-4 w-4" />
-              Taşeron Bağla
+              {t("projects", "linkSubcontractor")}
             </Button>
           </div>
+          ) : null}
           {linkedSubcontractors.length > 0 ? (
             <div className="space-y-3">
               {linkedSubcontractors.map((item) => (
@@ -372,9 +436,10 @@ export function ProjectDetailClient({
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{subcontractorLabel(item)}</p>
                       <p className="text-xs text-muted-foreground">
-                        {item.expertise || item.phone || item.email || "Rehber kaydı"}
+                        {item.expertise || item.phone || item.email || t("projects", "guideRecord")}
                       </p>
                     </div>
+                    {canManageProjectSubcontractors ? (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -383,11 +448,12 @@ export function ProjectDetailClient({
                     >
                       <UserMinus className="h-4 w-4" />
                     </Button>
+                    ) : null}
                   </div>
                   <ProjectSubcontractorContracts
                     projectId={project.id}
                     item={item}
-                    canManage={canSeeAllWorklogs}
+                    canManage={canManageProjectSubcontractors}
                     onChange={(contracts) =>
                       setProject((prev) => ({
                         ...prev,
@@ -401,7 +467,7 @@ export function ProjectDetailClient({
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Bu projeye bağlı taşeron yok.</p>
+            <p className="text-sm text-muted-foreground">{t("projects", "noSubcontractors")}</p>
           )}
         </TabsContent>
 
@@ -431,7 +497,7 @@ export function ProjectDetailClient({
             users={assigneeUsers}
             managerIds={managerIds}
             viewerId={viewerId}
-            canManage={canSeeAllWorklogs}
+            canManage={isProjectManager}
           />
         </TabsContent>
 
@@ -448,7 +514,11 @@ export function ProjectDetailClient({
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">
-          <ProjectHistoryTab projectId={project.id} initialItems={project.history || []} />
+          <ProjectHistoryTab
+            projectId={project.id}
+            initialItems={project.history || []}
+            users={allUsers}
+          />
         </TabsContent>
       </Tabs>
 
@@ -465,13 +535,13 @@ export function ProjectDetailClient({
       <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Üye Ekle</DialogTitle>
+            <DialogTitle>{t("projects", "addMember")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddMember} className="space-y-4">
             <div className="space-y-2">
               <Label>{t("fields", "user")} *</Label>
               <Select value={newUserId} onChange={(e) => setNewUserId(e.target.value)} required>
-                <option value="">Seçiniz</option>
+                <option value="">{t("common", "select")}</option>
                 {availableUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.first_name} {u.last_name}
@@ -491,10 +561,10 @@ export function ProjectDetailClient({
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddMemberOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={addingMember}>
-                {addingMember ? "Ekleniyor..." : "Ekle"}
+                {addingMember ? t("projects", "adding") : t("common", "add")}
               </Button>
             </DialogFooter>
           </form>
@@ -504,7 +574,7 @@ export function ProjectDetailClient({
       <Dialog open={addSubcontractorOpen} onOpenChange={setAddSubcontractorOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Taşeron Bağla</DialogTitle>
+            <DialogTitle>{t("projects", "linkSubcontractor")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAttachSubcontractor} className="space-y-4">
             <div className="space-y-2">
@@ -514,7 +584,7 @@ export function ProjectDetailClient({
                 onChange={(e) => setNewSubcontractorId(e.target.value)}
                 required
               >
-                <option value="">Seçiniz</option>
+                <option value="">{t("common", "select")}</option>
                 {availableSubcontractors.map((item) => (
                   <option key={item.id} value={item.id}>
                     {subcontractorLabel(item)}
@@ -523,16 +593,16 @@ export function ProjectDetailClient({
               </Select>
               {availableSubcontractors.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Bağlanacak taşeron yok. Önce rehbere ekleyin.
+                  {t("projects", "noSubToLink")}
                 </p>
               )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddSubcontractorOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={addingSubcontractor || !newSubcontractorId}>
-                {addingSubcontractor ? "Bağlanıyor..." : "Bağla"}
+                {addingSubcontractor ? t("projects", "linking") : t("projects", "link")}
               </Button>
             </DialogFooter>
           </form>

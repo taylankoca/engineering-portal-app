@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Download, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
+import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,18 +30,6 @@ const statusVariant: Record<string, "warning" | "success" | "destructive" | "sec
   cancelled: "secondary",
 };
 
-const statusLabel: Record<string, string> = {
-  pending: "Onay Bekliyor",
-  approved: "Onaylandı",
-  rejected: "Reddedildi",
-  cancelled: "İptal Edildi",
-};
-
-const actionLabel: Record<string, string> = {
-  approved: "Onayladım",
-  rejected: "Reddettim",
-};
-
 function Table({
   rows,
   showUser,
@@ -54,16 +43,30 @@ function Table({
   onAct: (id: number, action: "approve" | "reject" | "cancel" | "archive") => void;
   onDecision: (id: number, action: "approve" | "reject") => void;
 }) {
+  const { t } = useI18n();
+  const statusLabel: Record<string, string> = {
+    pending: t("submissions", "statusPending"),
+    approved: t("submissions", "statusApproved"),
+    rejected: t("submissions", "statusRejected"),
+    cancelled: t("submissions", "statusCancelled"),
+  };
+  const actionLabel: Record<string, string> = {
+    approved: t("submissions", "actionApproved"),
+    rejected: t("submissions", "actionRejected"),
+  };
+
   return (
     <div className="overflow-hidden rounded-lg border">
       <table className="w-full text-sm">
         <thead className="border-b bg-muted/50">
           <tr>
-            <th className="px-4 py-3 text-left">Form</th>
-            {showUser && <th className="px-4 py-3 text-left">Başvuran</th>}
-            <th className="px-4 py-3 text-left">{showAction ? "İşlemim" : "Durum"}</th>
-            <th className="px-4 py-3 text-left">Tarih</th>
-            <th className="px-4 py-3 text-right">İşlem</th>
+            <th className="px-4 py-3 text-left">{t("submissions", "colForm")}</th>
+            {showUser && <th className="px-4 py-3 text-left">{t("submissions", "colApplicant")}</th>}
+            <th className="px-4 py-3 text-left">
+              {showAction ? t("submissions", "colMyAction") : t("submissions", "colStatus")}
+            </th>
+            <th className="px-4 py-3 text-left">{t("submissions", "colDate")}</th>
+            <th className="px-4 py-3 text-right">{t("common", "actions")}</th>
           </tr>
         </thead>
         <tbody>
@@ -77,14 +80,14 @@ function Table({
               </td>
               {showUser && (
                 <td className="px-4 py-3">
-                  {s.user ? `${s.user.first_name || ""} ${s.user.last_name || ""}`.trim() : "—"}
+                  {s.user ? `${s.user.first_name || ""} ${s.user.last_name || ""}`.trim() : t("common", "none")}
                 </td>
               )}
               <td className="px-4 py-3">
                 {showAction ? (
                   <div>
                     <Badge variant={statusVariant[s.my_action?.status || ""] || "secondary"}>
-                      {actionLabel[s.my_action?.status || ""] || s.my_action?.status || "—"}
+                      {actionLabel[s.my_action?.status || ""] || s.my_action?.status || t("common", "none")}
                     </Badge>
                     {s.my_action?.note ? (
                       <div className="mt-1 text-xs text-muted-foreground">{s.my_action.note}</div>
@@ -104,27 +107,27 @@ function Table({
                   <Button size="sm" variant="ghost" asChild>
                     <Link href={`/submissions/${s.id}`}>
                       <Eye className="mr-1 h-4 w-4" />
-                      Detay
+                      {t("submissions", "detail")}
                     </Link>
                   </Button>
                   {!showAction && s.can_approve && s.status === "pending" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => onDecision(s.id, "approve")}>
-                        Onayla
+                        {t("submissions", "approve")}
                       </Button>
                       <Button size="sm" variant="destructive" onClick={() => onDecision(s.id, "reject")}>
-                        Reddet
+                        {t("submissions", "reject")}
                       </Button>
                     </>
                   )}
                   {!showAction && s.can_cancel && (
                     <Button size="sm" variant="outline" onClick={() => onAct(s.id, "cancel")}>
-                      İptal
+                      {t("submissions", "cancelAction")}
                     </Button>
                   )}
                   {!showAction && s.can_archive && (
                     <Button size="sm" variant="ghost" onClick={() => onAct(s.id, "archive")}>
-                      Arşivle
+                      {t("submissions", "archive")}
                     </Button>
                   )}
                 </div>
@@ -134,7 +137,7 @@ function Table({
         </tbody>
       </table>
       {rows.length === 0 && (
-        <p className="p-8 text-center text-muted-foreground">Kayıt yok.</p>
+        <p className="p-8 text-center text-muted-foreground">{t("submissions", "empty")}</p>
       )}
     </div>
   );
@@ -166,16 +169,16 @@ export function SubmissionsClient({
       toast.success(
         result.message ||
           (action === "approve"
-            ? "Onaylandı"
+            ? t("submissions", "toastApproved")
             : action === "reject"
-              ? "Reddedildi"
+              ? t("submissions", "toastRejected")
               : action === "cancel"
-                ? "İptal edildi"
-                : "Arşivlendi")
+                ? t("submissions", "toastCancelled")
+                : t("submissions", "toastArchived"))
       );
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "İşlem başarısız");
+      toast.error(error instanceof Error ? error.message : t("submissions", "toastFailed"));
     }
   };
 
@@ -183,63 +186,119 @@ export function SubmissionsClient({
     try {
       await portalApi.exportSubmissions();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Dışa aktarılamadı");
+      toast.error(error instanceof Error ? error.message : t("submissions", "exportFailed"));
     }
   };
 
   return (
-    <Tabs defaultValue="mine">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <TabsList>
-          <TabsTrigger value="mine">Başvurular</TabsTrigger>
-          <TabsTrigger value="approvals">Onay ({approvals.length})</TabsTrigger>
-          <TabsTrigger value="actions">İşlemlerim ({actions.length})</TabsTrigger>
-          <TabsTrigger value="archive">Arşiv ({archived.length})</TabsTrigger>
-        </TabsList>
-        <Button variant="outline" onClick={exportXls}>
-          <Download className="mr-1 h-4 w-4" />
-          Excel İndir
-        </Button>
-      </div>
-      <TabsContent value="mine">
-        <Table rows={mine} onAct={act} onDecision={(id, action) => { setNote(""); setDecision({ id, action }); }} />
-      </TabsContent>
-      <TabsContent value="approvals">
-        <Table rows={approvals} showUser onAct={act} onDecision={(id, action) => { setNote(""); setDecision({ id, action }); }} />
-      </TabsContent>
-      <TabsContent value="actions">
-        <Table rows={actions} showUser showAction onAct={act} onDecision={(id, action) => { setNote(""); setDecision({ id, action }); }} />
-      </TabsContent>
-      <TabsContent value="archive">
-        <Table rows={archived} onAct={act} onDecision={(id, action) => { setNote(""); setDecision({ id, action }); }} />
-      </TabsContent>
+    <div className="space-y-6">
+      <PageHeader title={t("submissions", "title")} subtitle={t("submissions", "subtitle")} />
+      <Tabs defaultValue="mine">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="mine">{t("submissions", "tabMineShort")}</TabsTrigger>
+            <TabsTrigger value="approvals">
+              {t("submissions", "tabApprovals")} ({approvals.length})
+            </TabsTrigger>
+            <TabsTrigger value="actions">
+              {t("submissions", "tabDone")} ({actions.length})
+            </TabsTrigger>
+            <TabsTrigger value="archive">
+              {t("submissions", "tabArchive")} ({archived.length})
+            </TabsTrigger>
+          </TabsList>
+          <Button variant="outline" onClick={exportXls}>
+            <Download className="mr-1 h-4 w-4" />
+            {t("submissions", "exportExcel")}
+          </Button>
+        </div>
+        <TabsContent value="mine">
+          <Table
+            rows={mine}
+            onAct={act}
+            onDecision={(id, action) => {
+              setNote("");
+              setDecision({ id, action });
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="approvals">
+          <Table
+            rows={approvals}
+            showUser
+            onAct={act}
+            onDecision={(id, action) => {
+              setNote("");
+              setDecision({ id, action });
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="actions">
+          <Table
+            rows={actions}
+            showUser
+            showAction
+            onAct={act}
+            onDecision={(id, action) => {
+              setNote("");
+              setDecision({ id, action });
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="archive">
+          <Table
+            rows={archived}
+            onAct={act}
+            onDecision={(id, action) => {
+              setNote("");
+              setDecision({ id, action });
+            }}
+          />
+        </TabsContent>
 
-      <Dialog open={Boolean(decision)} onOpenChange={(open) => { if (!open) setDecision(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{decision?.action === "reject" ? "Başvuruyu reddet" : "Başvuruyu onayla"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label>{t("fields", "note")}</Label>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="İsteğe bağlı not" />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDecision(null)}>Vazgeç</Button>
-            <Button
-              type="button"
-              variant={decision?.action === "reject" ? "destructive" : "default"}
-              onClick={() => {
-                if (!decision) return;
-                const current = decision;
-                setDecision(null);
-                void act(current.id, current.action, note.trim() || undefined);
-              }}
-            >
-              {decision?.action === "reject" ? "Reddet" : "Onayla"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Tabs>
+        <Dialog
+          open={Boolean(decision)}
+          onOpenChange={(open) => {
+            if (!open) setDecision(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {decision?.action === "reject"
+                  ? t("submissions", "rejectTitle")
+                  : t("submissions", "approveTitle")}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label>{t("fields", "note")}</Label>
+              <Textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={3}
+                placeholder={t("submissions", "optionalNote")}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDecision(null)}>
+                {t("common", "discard")}
+              </Button>
+              <Button
+                type="button"
+                variant={decision?.action === "reject" ? "destructive" : "default"}
+                onClick={() => {
+                  if (!decision) return;
+                  const current = decision;
+                  setDecision(null);
+                  void act(current.id, current.action, note.trim() || undefined);
+                }}
+              >
+                {decision?.action === "reject" ? t("submissions", "reject") : t("submissions", "approve")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </Tabs>
+    </div>
   );
 }

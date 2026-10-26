@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoadingText } from "@/components/shared/loading-text";
 import { SearchClient } from "./search-client";
 
 export default async function SearchPage({
@@ -8,7 +9,7 @@ export default async function SearchPage({
 }) {
   const { q = "" } = await searchParams;
   return (
-    <Suspense fallback={<p>Yükleniyor...</p>}>
+    <Suspense fallback={<LoadingText />}>
       <SearchClient initialQuery={q} />
     </Suspense>
   );

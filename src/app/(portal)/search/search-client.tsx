@@ -1,44 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
+import { SearchResultsList } from "@/components/search/search-results-list";
+import { Input } from "@/components/ui/input";
 import { portalApi } from "@/lib/portal-client";
+import { groupSearchHits, normalizeSearchHits } from "@/lib/search-hits";
 import { useI18n } from "@/i18n/context";
-import type { SearchResults } from "@/types";
+import type { SearchHit, SearchHitType } from "@/types";
 
 export function SearchClient({ initialQuery }: { initialQuery: string }) {
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<SearchResults | null>(null);
+  const [draft, setDraft] = useState(initialQuery);
+  const [items, setItems] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const q = searchParams.get("q") || initialQuery;
     setQuery(q);
-    if (!q.trim()) {
-      setResults(null);
+    setDraft(q);
+    if (!q.trim() || q.trim().length < 2) {
+      setItems([]);
       return;
     }
     setLoading(true);
     portalApi
-      .search({ q: q.trim() })
-      .then((res) => setResults((res.results || res) as SearchResults))
-      .catch(() => setResults({}))
+      .search({ q: q.trim(), types: "projects,users,communications,files,tasks" })
+      .then((res) => setItems(normalizeSearchHits(res)))
+      .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, [searchParams, initialQuery]);
 
-  const hasResults =
-    results &&
-    ((results.projects?.length ?? 0) +
-      (results.users?.length ?? 0) +
-      (results.files?.length ?? 0) +
-      (results.communications?.length ?? 0) +
-      (results.tasks?.length ?? 0) >
-      0);
+  const grouped = useMemo(() => groupSearchHits(items), [items]);
+
+  const typeTitle = (type: SearchHitType) => {
+    const keys: Record<SearchHitType, string> = {
+      project: "typeProject",
+      person: "typePerson",
+      communication: "typeCorrespondence",
+      file: "typeFile",
+      task: "typeTask",
+    };
+    return t("search", keys[type]);
+  };
 
   return (
     <div className="space-y-6">
@@ -47,93 +54,48 @@ export function SearchClient({ initialQuery }: { initialQuery: string }) {
         subtitle={query ? `"${query}" ${t("search", "resultsFor")}` : t("search", "subtitle")}
       />
 
+      <form
+        className="max-w-xl"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = draft.trim();
+          window.history.replaceState(null, "", `/search?q=${encodeURIComponent(next)}`);
+          setQuery(next);
+          if (next.length < 2) {
+            setItems([]);
+            return;
+          }
+          setLoading(true);
+          portalApi
+            .search({ q: next, types: "projects,users,communications,files,tasks" })
+            .then((res) => setItems(normalizeSearchHits(res)))
+            .catch(() => setItems([]))
+            .finally(() => setLoading(false));
+        }}
+      >
+        <Input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={t("search", "placeholder")}
+          autoFocus
+        />
+      </form>
+
       {loading && <p className="text-muted-foreground">{t("common", "loading")}</p>}
 
-      {!loading && query && !hasResults && (
+      {!loading && query.trim().length >= 2 && items.length === 0 && (
         <p className="text-muted-foreground">{t("common", "noResults")}</p>
       )}
 
-      {results && (results.projects?.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{t("nav", "projects")}</h3>
-          <ul className="divide-y rounded-lg border">
-            {results.projects!.map((p) => (
-              <li key={p.id} className="px-4 py-3 hover:bg-muted/30">
-                <Link href={`/projects/${p.id}`} className="font-medium hover:text-primary">
-                  {p.name}
-                </Link>
-                {p.client && <p className="text-sm text-muted-foreground">{p.client}</p>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {results && (results.users?.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{t("nav", "people")}</h3>
-          <ul className="divide-y rounded-lg border">
-            {results.users!.map((u) => (
-              <li key={u.id} className="px-4 py-3 hover:bg-muted/30">
-                <Link href={`/people/${u.id}`} className="font-medium hover:text-primary">
-                  {u.first_name} {u.last_name}
-                </Link>
-                <p className="text-sm text-muted-foreground">{u.email}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {results && (results.files?.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{t("nav", "files")}</h3>
-          <ul className="divide-y rounded-lg border">
-            {results.files!.map((f) => (
-              <li key={f.id} className="flex items-center gap-2 px-4 py-3 hover:bg-muted/30">
-                <Link href="/files" className="font-medium hover:text-primary">
-                  {f.name}
-                </Link>
-                <Badge variant="outline">{(f.type || "file").toUpperCase()}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {results && (results.communications?.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{t("nav", "correspondence")}</h3>
-          <ul className="divide-y rounded-lg border">
-            {results.communications!.map((c) => (
-              <li key={c.id} className="px-4 py-3 hover:bg-muted/30">
-                <Link href="/correspondence" className="font-medium hover:text-primary">
-                  {c.subject}
-                </Link>
-                <p className="text-sm text-muted-foreground">{c.institution}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {results && (results.tasks?.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{t("nav", "tasks")}</h3>
-          <ul className="divide-y rounded-lg border">
-            {results.tasks!.map((task) => (
-              <li key={task.id} className="px-4 py-3 hover:bg-muted/30">
-                <Link href="/tasks" className="font-medium hover:text-primary">
-                  {task.title}
-                </Link>
-                {task.project && (
-                  <p className="text-sm text-muted-foreground">{task.project.name}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!loading &&
+        grouped.map((group) => (
+          <div key={group.type} className="space-y-2">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {typeTitle(group.type)}
+            </h3>
+            <SearchResultsList items={group.items} />
+          </div>
+        ))}
     </div>
   );
 }

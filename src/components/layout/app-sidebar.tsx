@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  Bell,
   CalendarDays,
   Car,
   CheckSquare,
@@ -20,12 +21,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Package,
+  ScrollText,
   Settings,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AlterLogo } from "@/components/shared/alter-logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,12 +42,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { portalApi } from "@/lib/portal-client";
 import { useI18n } from "@/i18n/context";
+import { useUnreadNotifications } from "@/components/layout/unread-notifications-context";
 
 const navGroups = [
   {
     labelKey: "groupWork",
     items: [
       { href: "/dashboard", icon: Home, key: "dashboard" },
+      { href: "/notifications", icon: Bell, key: "notifications" },
       { href: "/calendar", icon: CalendarDays, key: "calendar" },
       { href: "/projects", icon: FolderKanban, key: "projects" },
       { href: "/tasks", icon: CheckSquare, key: "tasks" },
@@ -79,11 +84,21 @@ interface AppSidebarProps {
   onCollapse: () => void;
   onExpand: () => void;
   canViewVehicles: boolean;
+  canViewRequestLogs: boolean;
 }
 
-export function AppSidebar({ open, collapsed, onClose, onCollapse, onExpand, canViewVehicles }: AppSidebarProps) {
+export function AppSidebar({
+  open,
+  collapsed,
+  onClose,
+  onCollapse,
+  onExpand,
+  canViewVehicles,
+  canViewRequestLogs,
+}: AppSidebarProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const { unreadCount } = useUnreadNotifications();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [sending, setSending] = useState(false);
@@ -149,6 +164,7 @@ export function AppSidebar({ open, collapsed, onClose, onCollapse, onExpand, can
                 </p>
                 {items.map(({ href, icon: Icon, key }) => {
                   const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+                  const showUnread = key === "notifications" && unreadCount > 0;
                   return (
                     <Link
                       key={href}
@@ -164,8 +180,27 @@ export function AppSidebar({ open, collapsed, onClose, onCollapse, onExpand, can
                           : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className={cn(collapsed && "md:sr-only")}>{t("nav", key)}</span>
+                      <span className="relative shrink-0">
+                        <Icon className="h-4 w-4" />
+                        {showUnread && collapsed ? (
+                          <Badge className="absolute -right-2 -top-2 hidden h-4 min-w-4 px-1 text-[9px] md:flex">
+                            {unreadCount}
+                          </Badge>
+                        ) : null}
+                      </span>
+                      <span className={cn("min-w-0 flex-1 truncate", collapsed && "md:sr-only")}>
+                        {t("nav", key)}
+                      </span>
+                      {showUnread ? (
+                        <Badge
+                          className={cn(
+                            "ml-auto h-5 min-w-5 shrink-0 px-1 text-[10px]",
+                            collapsed && "md:hidden",
+                          )}
+                        >
+                          {unreadCount}
+                        </Badge>
+                      ) : null}
                     </Link>
                   );
                 })}
@@ -187,6 +222,21 @@ export function AppSidebar({ open, collapsed, onClose, onCollapse, onExpand, can
             <Settings className="h-4 w-4 shrink-0" />
             <span className={cn(collapsed && "md:sr-only")}>{t("nav", "settings")}</span>
           </Link>
+          {canViewRequestLogs ? (
+            <Link
+              href="/request-logs"
+              onClick={onClose}
+              title={t("nav", "requestLogs")}
+              className={cn(
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+                collapsed && "md:justify-center md:px-2",
+                (pathname === "/request-logs" || pathname.startsWith("/request-logs/")) && "bg-primary/10 text-primary"
+              )}
+            >
+              <ScrollText className="h-4 w-4 shrink-0" />
+              <span className={cn(collapsed && "md:sr-only")}>{t("nav", "requestLogs")}</span>
+            </Link>
+          ) : null}
           <button
             type="button"
             className={cn(

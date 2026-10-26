@@ -56,6 +56,11 @@ const BY_OPTION: Record<string, string> = {
   "90 dakika": "opt90",
   "120 dakika": "opt120",
   "180 dakika": "opt180",
+  "240 dakika": "opt240",
+  "300 dakika": "opt300",
+  "360 dakika": "opt360",
+  "Yarım gün": "optHalfDay",
+  "Tüm gün": "optFullDay",
 };
 
 type FormTranslate = (section: "forms", key: string) => string;
@@ -93,6 +98,7 @@ const LAYER_TITLES: Record<string, string> = {
   "ozel-gun": "layerSpecial",
   ozelgun: "layerSpecial",
   toplanti: "layerMeeting",
+  "is-programi-teslim": "layerWorkProgramme",
 };
 
 export function localizedLayerTitle(

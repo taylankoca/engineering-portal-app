@@ -47,7 +47,7 @@ export function TaskNoteDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isCancel ? "Görevi iptal et" : "Görevi yeniden aç"}</DialogTitle>
+          <DialogTitle>{isCancel ? t("tasks", "cancelTaskTitle") : t("tasks", "reopenTaskTitle")}</DialogTitle>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -67,15 +67,15 @@ export function TaskNoteDialog({
               required
               rows={4}
               maxLength={isCancel ? 255 : undefined}
-              placeholder={isCancel ? "İptal nedeni" : "Yeniden açma nedeni"}
+              placeholder={isCancel ? t("tasks", "cancelReason") : t("tasks", "reopenReason")}
             />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Vazgeç
+              {t("common", "discard")}
             </Button>
             <Button type="submit" variant={isCancel ? "destructive" : "default"} disabled={saving || !note.trim()}>
-              {saving ? "Kaydediliyor..." : isCancel ? "İptal et" : "Yeniden aç"}
+              {saving ? t("common", "saving") : isCancel ? t("tasks", "cancelTask") : t("tasks", "reopenTask")}
             </Button>
           </DialogFooter>
         </form>

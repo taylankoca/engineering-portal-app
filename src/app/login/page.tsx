@@ -19,9 +19,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/i18n/context";
-import { API_COOKIE, API_HOSTS, resolveApiBase } from "@/lib/api-hosts";
+import { API_HOSTS, resolveApiBase } from "@/lib/api-hosts";
 
-const API_HOST_STORAGE_KEY = API_COOKIE;
+const API_HOST_STORAGE_KEY = "engineering_portal_api";
 
 type LoginForm = {
   email: string;
@@ -105,7 +105,9 @@ export default function LoginPage() {
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle>{t("login", "cardTitle")}</CardTitle>
-            <CardDescription>{t("login", "cardSubtitle")}</CardDescription>
+            <CardDescription>
+              {t("login", "cardSubtitle")} Demo: demo@ornek.com / demo2026
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -114,7 +116,7 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="ornek@sirket.com"
+                  placeholder="demo@ornek.com"
                   {...register("email")}
                 />
                 {errors.email && (

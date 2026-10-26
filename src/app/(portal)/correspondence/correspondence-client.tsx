@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CommunicationFormDialog } from "@/components/correspondence/communication-form-dialog";
 import { CommunicationList } from "@/components/correspondence/communication-list";
 import { PageHeader } from "@/components/shared/page-header";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/context";
 import { usePortalAccess } from "@/components/layout/access-context";
+import { projectDisplayName } from "@/lib/project-label";
 import type { Communication, Project } from "@/types";
 
 export function CorrespondenceClient({
@@ -17,11 +19,13 @@ export function CorrespondenceClient({
   projects: Project[];
 }) {
   const { t } = useI18n();
+  const searchParams = useSearchParams();
   const { canEditCorrespondence } = usePortalAccess();
   const [communications, setCommunications] = useState(initialCommunications);
   const [projectFilter, setProjectFilter] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Communication | null>(null);
+  const openId = Number(searchParams.get("open") || 0) || null;
 
   const filteredByProject = useMemo(() => {
     if (!projectFilter) return communications;
@@ -46,10 +50,10 @@ export function CorrespondenceClient({
           value={projectFilter}
           onChange={(e) => setProjectFilter(e.target.value)}
         >
-          <option value="">Tüm projeler</option>
+          <option value="">{t("common", "allProjects")}</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {projectDisplayName(p)}
             </option>
           ))}
         </Select>
@@ -58,9 +62,15 @@ export function CorrespondenceClient({
       <CommunicationList
         communications={filteredByProject}
         showProjectLink
+        exportFilename="yazismalar.xls"
+        initialOpenId={openId}
+        onUpdated={handleSaved}
         onEdit={
           canEditCorrespondence
-            ? (c) => { setEditing(c); setDialogOpen(true); }
+            ? (c) => {
+                setEditing(c);
+                setDialogOpen(true);
+              }
             : undefined
         }
       />

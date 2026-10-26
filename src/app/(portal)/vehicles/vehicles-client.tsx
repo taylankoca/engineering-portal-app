@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { MonthCalendar, type MonthCalendarItem } from "@/components/calendar/month-calendar";
@@ -25,13 +25,6 @@ import { portalApi } from "@/lib/portal-client";
 import { formatDate } from "@/lib/utils";
 import type { FleetVehicle, VehicleReservation } from "@/types";
 
-const statusLabel: Record<string, string> = {
-  upcoming: "Yaklaşan",
-  ongoing: "Devam Ediyor",
-  completed: "Tamamlandı",
-  cancelled: "İptal Edildi",
-};
-
 const statusVariant: Record<string, "warning" | "success" | "secondary" | "destructive"> = {
   upcoming: "warning",
   ongoing: "success",
@@ -45,12 +38,6 @@ const statusColor: Record<string, string> = {
   completed: "#6c757d",
   cancelled: "#dc3545",
 };
-
-function reservationTitle(row: VehicleReservation) {
-  const vehicle = row.vehicle?.plate || row.vehicle?.title || "Araç";
-  const person = row.user ? `${row.user.first_name || ""} ${row.user.last_name || ""}`.trim() : "";
-  return person ? `${vehicle} — ${person}` : vehicle;
-}
 
 export function VehiclesClient({
   vehicles,
@@ -72,6 +59,22 @@ export function VehiclesClient({
   const [dropoff, setDropoff] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const statusLabel = useMemo(
+    () => ({
+      upcoming: t("vehicles", "statusUpcoming"),
+      ongoing: t("vehicles", "statusOngoing"),
+      completed: t("vehicles", "statusCompleted"),
+      cancelled: t("vehicles", "statusCancelled"),
+    }),
+    [t]
+  );
+
+  const reservationTitle = (row: VehicleReservation) => {
+    const vehicle = row.vehicle?.plate || row.vehicle?.title || t("vehicles", "vehicleFallback");
+    const person = row.user ? `${row.user.first_name || ""} ${row.user.last_name || ""}`.trim() : "";
+    return person ? `${vehicle} — ${person}` : vehicle;
+  };
+
   const calendarItems: MonthCalendarItem[] = calendarEvents.map((row) => ({
     id: row.id,
     title: reservationTitle(row),
@@ -91,11 +94,11 @@ export function VehiclesClient({
         end_at: endAt,
         dropoff_location: dropoff || null,
       });
-      toast.success("Rezervasyon oluşturuldu");
+      toast.success(t("vehicles", "created"));
       setCreateOpen(false);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Oluşturulamadı");
+      toast.error(error instanceof Error ? error.message : t("vehicles", "createFailed"));
     } finally {
       setSaving(false);
     }
@@ -105,29 +108,29 @@ export function VehiclesClient({
     if (!cancelId) return;
     try {
       await portalApi.cancelReservation(cancelId, reason);
-      toast.success("Rezervasyon iptal edildi");
+      toast.success(t("vehicles", "cancelled"));
       setCancelId(null);
       setReason("");
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "İptal edilemedi");
+      toast.error(error instanceof Error ? error.message : t("vehicles", "cancelFailed"));
     }
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Araç Rezervasyon" subtitle="Filo, rezervasyon ve takvim">
+      <PageHeader title={t("vehicles", "title")} subtitle={t("vehicles", "subtitle")}>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-1 h-4 w-4" />
-          Yeni Rezervasyon
+          {t("vehicles", "newReservation")}
         </Button>
       </PageHeader>
 
       <Tabs defaultValue="fleet">
         <TabsList>
-          <TabsTrigger value="fleet">Araçlar</TabsTrigger>
-          <TabsTrigger value="bookings">Rezervasyonlar</TabsTrigger>
-          <TabsTrigger value="calendar">Takvim Görünümü</TabsTrigger>
+          <TabsTrigger value="fleet">{t("vehicles", "tabVehicles")}</TabsTrigger>
+          <TabsTrigger value="bookings">{t("vehicles", "tabReservations")}</TabsTrigger>
+          <TabsTrigger value="calendar">{t("vehicles", "tabCalendar")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="fleet" className="mt-4">
@@ -135,23 +138,25 @@ export function VehiclesClient({
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50">
                 <tr>
-                  <th className="px-4 py-3 text-left">Araç</th>
-                  <th className="px-4 py-3 text-left">Plaka</th>
-                  <th className="px-4 py-3 text-left">Son bırakılan yer</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colVehicle")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colPlate")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colLastDropoff")}</th>
                 </tr>
               </thead>
               <tbody>
                 {vehicles.map((v) => (
                   <tr key={v.id} className="border-b">
-                    <td className="px-4 py-3 font-medium">{v.title || "—"}</td>
-                    <td className="px-4 py-3">{v.plate || "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.last_dropoff_location || "—"}</td>
+                    <td className="px-4 py-3 font-medium">{v.title || t("common", "none")}</td>
+                    <td className="px-4 py-3">{v.plate || t("common", "none")}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {v.last_dropoff_location || t("common", "none")}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {vehicles.length === 0 && (
-              <p className="p-8 text-center text-muted-foreground">Kayıtlı araç yok.</p>
+              <p className="p-8 text-center text-muted-foreground">{t("vehicles", "noVehicles")}</p>
             )}
           </div>
         </TabsContent>
@@ -161,37 +166,45 @@ export function VehiclesClient({
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50">
                 <tr>
-                  <th className="px-4 py-3 text-left">Araç</th>
-                  <th className="px-4 py-3 text-left">Kullanıcı</th>
-                  <th className="px-4 py-3 text-left">Başlangıç</th>
-                  <th className="px-4 py-3 text-left">Bitiş</th>
-                  <th className="px-4 py-3 text-left">Durum</th>
-                  <th className="px-4 py-3 text-left">Bırakılan yer</th>
-                  <th className="px-4 py-3 text-right">İşlem</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colVehicle")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colUser")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colStart")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colEnd")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colStatus")}</th>
+                  <th className="px-4 py-3 text-left">{t("vehicles", "colDropoff")}</th>
+                  <th className="px-4 py-3 text-right">{t("common", "actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {initialReservations.map((r) => (
                   <tr key={r.id} className="border-b">
                     <td className="px-4 py-3">
-                      {r.vehicle?.title || "—"}
+                      {r.vehicle?.title || t("common", "none")}
                       <div className="text-xs text-muted-foreground">{r.vehicle?.plate}</div>
                     </td>
                     <td className="px-4 py-3">
-                      {r.user ? `${r.user.first_name || ""} ${r.user.last_name || ""}`.trim() : "—"}
+                      {r.user
+                        ? `${r.user.first_name || ""} ${r.user.last_name || ""}`.trim()
+                        : t("common", "none")}
                     </td>
-                    <td className="px-4 py-3">{r.start_at ? formatDate(r.start_at) : "—"}</td>
-                    <td className="px-4 py-3">{r.end_at ? formatDate(r.end_at) : "—"}</td>
+                    <td className="px-4 py-3">
+                      {r.start_at ? formatDate(r.start_at) : t("common", "none")}
+                    </td>
+                    <td className="px-4 py-3">
+                      {r.end_at ? formatDate(r.end_at) : t("common", "none")}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge variant={statusVariant[r.status] || "secondary"}>
-                        {statusLabel[r.status] || r.status}
+                        {statusLabel[r.status as keyof typeof statusLabel] || r.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.dropoff_location || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.dropoff_location || t("common", "none")}
+                    </td>
                     <td className="px-4 py-3 text-right">
                       {r.status !== "cancelled" && r.status !== "completed" && (
                         <Button size="sm" variant="outline" onClick={() => setCancelId(r.id)}>
-                          İptal
+                          {t("common", "cancel")}
                         </Button>
                       )}
                     </td>
@@ -200,7 +213,7 @@ export function VehiclesClient({
               </tbody>
             </table>
             {initialReservations.length === 0 && (
-              <p className="p-8 text-center text-muted-foreground">Rezervasyon yok.</p>
+              <p className="p-8 text-center text-muted-foreground">{t("vehicles", "noReservations")}</p>
             )}
           </div>
         </TabsContent>
@@ -213,7 +226,7 @@ export function VehiclesClient({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Yeni Rezervasyon</DialogTitle>
+            <DialogTitle>{t("vehicles", "newReservation")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={create} className="space-y-4">
             <div className="space-y-2">
@@ -240,10 +253,10 @@ export function VehiclesClient({
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Vazgeç
+                {t("common", "discard")}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Kaydediliyor..." : "Oluştur"}
+                {saving ? t("common", "saving") : t("common", "create")}
               </Button>
             </DialogFooter>
           </form>
@@ -253,20 +266,20 @@ export function VehiclesClient({
       <Dialog open={Boolean(cancelId)} onOpenChange={(open) => !open && setCancelId(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rezervasyonu iptal et</DialogTitle>
+            <DialogTitle>{t("vehicles", "cancelTitle")}</DialogTitle>
           </DialogHeader>
           <Textarea
-            placeholder="İptal sebebi"
+            placeholder={t("vehicles", "cancelReason")}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setCancelId(null)}>
-              Vazgeç
+              {t("common", "discard")}
             </Button>
             <Button variant="destructive" onClick={cancel}>
-              İptal et
+              {t("vehicles", "cancelAction")}
             </Button>
           </DialogFooter>
         </DialogContent>

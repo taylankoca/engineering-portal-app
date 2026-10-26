@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/context";
+import { localizedTaskGroupName } from "@/lib/task-labels";
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { portalApi } from "@/lib/portal-client";
 import { mapApiTaskComment } from "@/lib/api-mappers";
+import { projectDisplayName } from "@/lib/project-label";
 import { formatActivityDate } from "@/lib/utils";
 import type { Task, TaskComment } from "@/types";
 
@@ -25,6 +29,7 @@ export function TaskCommentsDialog({
   onClose: () => void;
   onCommentAdded?: (taskId: number) => void;
 }) {
+  const { t } = useI18n();
   const [comments, setComments] = useState<TaskComment[]>([]);
   const [commentText, setCommentText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,7 +52,7 @@ export function TaskCommentsDialog({
       .catch((error) => {
         if (cancelled) return;
         setComments([]);
-        toast.error(error instanceof Error ? error.message : "Yorumlar yüklenemedi");
+        toast.error(error instanceof Error ? error.message : t("tasks", "commentsLoadFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -67,9 +72,9 @@ export function TaskCommentsDialog({
       setComments((prev) => [created, ...prev]);
       setCommentText("");
       onCommentAdded?.(task.id);
-      toast.success("Yorum eklendi");
+      toast.success(t("tasks", "commentAdded"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Yorum eklenemedi");
+      toast.error(error instanceof Error ? error.message : t("tasks", "commentFailed"));
     } finally {
       setPosting(false);
     }
@@ -79,34 +84,36 @@ export function TaskCommentsDialog({
     <Dialog open={Boolean(task)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{task?.title || "Görev yorumları"}</DialogTitle>
+          <DialogTitle>{task?.title || t("tasks", "commentsTitle")}</DialogTitle>
         </DialogHeader>
         {task && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-              {task.project?.name && <Badge variant="outline">{task.project.name}</Badge>}
-              <Badge variant="outline">{task.group_name}</Badge>
+              {projectDisplayName(task.project, "") ? (
+                <Badge variant="outline">{projectDisplayName(task.project)}</Badge>
+              ) : null}
+              <Badge variant="outline">{localizedTaskGroupName(task.group_name, t)}</Badge>
               <Badge variant={task.status === "completed" ? "success" : task.status === "cancelled" ? "destructive" : "secondary"}>
-                {task.status === "cancelled" ? "İptal" : task.status === "completed" ? "Tamamlandı" : "Açık"}
+                {task.status === "cancelled" ? t("tasks", "statusCancelled") : task.status === "completed" ? t("tasks", "statusCompleted") : t("tasks", "statusOpen")}
               </Badge>
               {(task.user || (task.assignee_ids && task.assignee_ids[0])) && (
                 <Badge variant="outline">
-                  Atanan:{" "}
+                  {t("tasks", "assigneeLabel")}:{" "}
                   {task.user
                     ? `${task.user.first_name} ${task.user.last_name}`.trim()
-                    : "Kullanıcı"}
+                    : t("common", "userFallback")}
                 </Badge>
               )}
             </div>
             {task.cancel_note && (
               <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm">
-                <span className="font-medium">İptal notu: </span>
+                <span className="font-medium">{t("tasks", "cancelNote")}: </span>
                 {task.cancel_note}
               </p>
             )}
             {task.reopen_note && (
               <p className="rounded-md border p-2 text-sm">
-                <span className="font-medium">Yeniden açma notu: </span>
+                <span className="font-medium">{t("tasks", "reopenNote")}: </span>
                 {task.reopen_note}
               </p>
             )}
@@ -114,23 +121,23 @@ export function TaskCommentsDialog({
               <Input
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Yorum yazın"
+                placeholder={t("tasks", "writeComment")}
                 className="flex-1"
               />
               <Button type="submit" disabled={posting || !commentText.trim()}>
-                {posting ? "..." : "Ekle"}
+                {posting ? "..." : t("common", "add")}
               </Button>
             </form>
             <div className="max-h-64 space-y-2 overflow-y-auto">
-              {loading && <p className="text-sm text-muted-foreground">Yükleniyor...</p>}
+              {loading && <p className="text-sm text-muted-foreground">{t("common", "loading")}</p>}
               {!loading && comments.length === 0 && (
-                <p className="text-sm text-muted-foreground">Henüz yorum yok.</p>
+                <p className="text-sm text-muted-foreground">{t("tasks", "noComments")}</p>
               )}
               {comments.map((item) => (
                 <div key={item.id} className="rounded-md border p-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">
-                      {item.user ? `${item.user.first_name} ${item.user.last_name}` : "Kullanıcı"}
+                      {item.user ? `${item.user.first_name} ${item.user.last_name}` : t("common", "userFallback")}
                     </span>
                     {item.created_at && (
                       <span className="text-xs text-muted-foreground">{formatActivityDate(item.created_at)}</span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/context";
+
 import { useState } from "react";
 import { Ban, ChevronDown, ChevronUp, MessageSquare, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,10 +33,13 @@ function taskAssigneeId(task: Task) {
   return task.assignee_ids?.[0] || task.user?.id || "";
 }
 
-function taskDateLabel(task: Task) {
+function taskDateLabel(
+  task: Task,
+  labels: { start: string; end: string; none: string }
+) {
   const start = formatTaskWhen(task.start_at);
   const end = formatTaskWhen(task.deadline_at);
-  return `Başlangıç: ${start || "—"} · Bitiş: ${end || "—"}`;
+  return `${labels.start}: ${start || labels.none} · ${labels.end}: ${end || labels.none}`;
 }
 
 function taskRights(task: Task, viewerId: number | null | undefined, listCanManage?: boolean) {
@@ -69,6 +74,12 @@ export function TaskListCard({
   onOpenTask: (task: Task) => void;
   onTaskUpdated?: (task: Task) => void;
 }) {
+  const { t } = useI18n();
+  const dateLabels = {
+    start: t("dashboard", "startLabel"),
+    end: t("dashboard", "endPrefix"),
+    none: t("common", "none"),
+  };
   const [open, setOpen] = useState(true);
   const [noteTask, setNoteTask] = useState<Task | null>(null);
   const [noteAction, setNoteAction] = useState<"cancel" | "reopen" | null>(null);
@@ -107,9 +118,9 @@ export function TaskListCard({
         user: updated.user || selected,
         assignee_ids: nextId ? [Number(nextId)] : [],
       });
-      toast.success("Atanan güncellendi");
+      toast.success(t("tasks", "assigneeUpdated"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Atanan güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("tasks", "assigneeUpdateFailed"));
     } finally {
       setSavingAssigneeId(null);
     }
@@ -139,9 +150,9 @@ export function TaskListCard({
       );
       onTaskUpdated?.(updated);
       setScheduleTask(null);
-      toast.success("Tarihler güncellendi");
+      toast.success(t("tasks", "datesUpdated"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Tarihler güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("tasks", "datesUpdateFailed"));
     } finally {
       setSavingSchedule(false);
     }
@@ -158,11 +169,11 @@ export function TaskListCard({
         noteTask.group_name
       );
       onTaskUpdated?.(updated);
-      toast.success(noteAction === "cancel" ? "Görev iptal edildi" : "Görev yeniden açıldı");
+      toast.success(noteAction === "cancel" ? t("tasks", "cancelledToast") : t("tasks", "reopenedToast"));
       setNoteTask(null);
       setNoteAction(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Güncellenemedi");
+      toast.error(error instanceof Error ? error.message : t("tasks", "cancelUpdateFailed"));
     } finally {
       setSavingNote(false);
     }
@@ -174,7 +185,7 @@ export function TaskListCard({
         <div>
           <h3 className="font-bold">{list.name}</h3>
           <p className="text-xs text-muted-foreground">
-            {completed} / {list.tasks.length} tamamlandı
+            {completed} {t("tasks", "of")} {list.tasks.length} {t("tasks", "completed")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -186,7 +197,7 @@ export function TaskListCard({
           {onAddTask && canManage && (
             <Button size="sm" variant="outline" onClick={onAddTask}>
               <Plus className="mr-1 h-4 w-4" />
-              Görev
+              {t("tasks", "taskShort")}
             </Button>
           )}
           <Button
@@ -195,7 +206,7 @@ export function TaskListCard({
             size="icon"
             className="h-8 w-8"
             aria-expanded={open}
-            title={open ? "Listeyi kapat" : "Listeyi aç"}
+            title={open ? t("tasks", "closeList") : t("tasks", "openList")}
             onClick={() => setOpen((current) => !current)}
           >
             {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -204,11 +215,11 @@ export function TaskListCard({
       </div>
       {open && <div className="divide-y">
         {list.tasks.length === 0 && (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Bu listede henüz görev yok.</p>
+          <p className="px-4 py-3 text-sm text-muted-foreground">{t("tasks", "emptyList")}</p>
         )}
         {list.tasks.map((task) => {
           const rights = taskRights(task, viewerId, canManage);
-          const dates = taskDateLabel(task);
+          const dates = taskDateLabel(task, dateLabels);
           return (
           <div
             key={task.id}
@@ -243,12 +254,14 @@ export function TaskListCard({
                     className="ml-2 text-primary hover:underline"
                     onClick={() => openSchedule(task)}
                   >
-                    Düzenle
+                    {t("common", "edit")}
                   </button>
                 )}
               </p>
             </div>
-            {task.status === "cancelled" && <Badge variant="destructive">İptal</Badge>}
+            {task.status === "cancelled" && (
+              <Badge variant="destructive">{t("tasks", "statusCancelled")}</Badge>
+            )}
             <div
               className="w-52 shrink-0"
               onClick={(event) => event.stopPropagation()}
@@ -258,21 +271,23 @@ export function TaskListCard({
                   className="h-8 text-xs"
                   value={String(taskAssigneeId(task) || "")}
                   disabled={savingAssigneeId === task.id}
-                  title="Atanan"
-                  aria-label="Atanan"
+                  title={t("tasks", "assigneeLabel")}
+                  aria-label={t("tasks", "assigneeLabel")}
                   onChange={(event) => changeAssignee(task, event.target.value)}
                 >
-                  <option value="">Atanmadı</option>
+                  <option value="">{t("tasks", "unassigned")}</option>
                   {assigneeChoices(task).map((user) => (
                     <option key={user.id} value={user.id}>
-                      {userDisplayName(user) || `Kullanıcı #${user.id}`}
-                      {managerIds?.some((id) => Number(id) === Number(user.id)) ? " (Yönetici)" : ""}
+                      {userDisplayName(user) || `${t("common", "userFallback")} #${user.id}`}
+                      {managerIds?.some((id) => Number(id) === Number(user.id))
+                        ? ` ${t("tasks", "managerSuffix")}`
+                        : ""}
                     </option>
                   ))}
                 </Select>
               ) : (
                 <p className="truncate text-xs text-muted-foreground">
-                  {userDisplayName(task.user) || "Atanmadı"}
+                  {userDisplayName(task.user) || t("tasks", "unassigned")}
                 </p>
               )}
             </div>
@@ -291,28 +306,28 @@ export function TaskListCard({
                   variant="ghost"
                   size="sm"
                   className="h-8 px-2"
-                  title="Yeniden aç"
+                  title={t("tasks", "reopenTask")}
                   onClick={() => {
                     setNoteTask(task);
                     setNoteAction("reopen");
                   }}
                 >
                   <RotateCcw className="mr-1 h-4 w-4" />
-                  Aç
+                  {t("tasks", "reopenTask")}
                 </Button>
               ) : (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-8 px-2 text-destructive"
-                  title="İptal et"
+                  title={t("tasks", "cancelTask")}
                   onClick={() => {
                     setNoteTask(task);
                     setNoteAction("cancel");
                   }}
                 >
                   <Ban className="mr-1 h-4 w-4" />
-                  İptal
+                  {t("tasks", "cancelTask")}
                 </Button>
               ))}
             {rights.manage && (
@@ -332,7 +347,7 @@ export function TaskListCard({
       <Dialog open={Boolean(scheduleTask)} onOpenChange={(next) => !next && setScheduleTask(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Görev tarihleri</DialogTitle>
+            <DialogTitle>{t("tasks", "scheduleTitle")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={saveSchedule} className="space-y-4">
             <p className="text-sm text-muted-foreground">{scheduleTask?.title}</p>
@@ -349,10 +364,10 @@ export function TaskListCard({
               onEndDate={setEndDate}
               onEndTime={setEndTime}
             />
-            <p className="text-xs text-muted-foreground">Saat boş bırakılırsa yalnızca tarih kaydedilir.</p>
+            <p className="text-xs text-muted-foreground">{t("tasks", "timeOptionalHint")}</p>
             <DialogFooter>
               <Button type="submit" disabled={savingSchedule}>
-                {savingSchedule ? "Kaydediliyor..." : "Kaydet"}
+                {savingSchedule ? t("common", "saving") : t("common", "save")}
               </Button>
             </DialogFooter>
           </form>

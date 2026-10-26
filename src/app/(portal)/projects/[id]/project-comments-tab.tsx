@@ -185,10 +185,10 @@ export function ProjectCommentsTab({
       setText("");
       setMentionIds([]);
       setCaret(0);
-      toast.success("Yorum eklendi");
+      toast.success(t("tasks", "commentAdded"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Eklenemedi");
+      toast.error(error instanceof Error ? error.message : t("orgChart", "memberAddFailed"));
     } finally {
       setSaving(false);
     }
@@ -199,10 +199,10 @@ export function ProjectCommentsTab({
     try {
       await portalApi.deleteProjectComment(projectId, item.id);
       setComments((prev) => prev.filter((c) => c.id !== item.id));
-      toast.success("Yorum silindi");
+      toast.success(t("projects", "commentDeleted"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
@@ -247,7 +247,7 @@ export function ProjectCommentsTab({
               value={text}
               rows={3}
               required
-              placeholder="@ ile bir kişi çağırın…"
+              placeholder={t("projects", "mentionHint")}
               onChange={(e) => updateText(e.target.value, e.target.selectionStart || 0)}
               onClick={(e) => setCaret(e.currentTarget.selectionStart || 0)}
               onKeyUp={(e) => setCaret(e.currentTarget.selectionStart || 0)}
@@ -315,13 +315,13 @@ export function ProjectCommentsTab({
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={saving}>
             <Plus className="mr-1 h-4 w-4" />
-            {saving ? "Ekleniyor..." : "Ekle"}
+            {saving ? t("projects", "adding") : t("common", "add")}
           </Button>
         </div>
       </form>
 
       {comments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Henüz yorum yok.</p>
+        <p className="text-sm text-muted-foreground">{t("projects", "noComments")}</p>
       ) : (
         <div className="space-y-3">
           {comments.map((item) => {

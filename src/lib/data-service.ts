@@ -27,7 +27,9 @@ import {
 import { API_COOKIE, resolveApiBase } from "@/lib/api-hosts";
 import { canonicalProjectStatus } from "@/lib/project-status";
 import { cookies } from "next/headers";
+import { VIEW_COOKIE, parseViewCookie, viewOmitHeaders } from "@/lib/view-as";
 import type {
+  ApiRequestLogsResult,
   AuditEntry,
   Communication,
   CommunicationWritePayload,
@@ -102,6 +104,13 @@ async function apiFetch<T>(
 
   if (token) {
     (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+  }
+
+  try {
+    const store = await cookies();
+    Object.assign(headers, viewOmitHeaders(parseViewCookie(store.get(VIEW_COOKIE)?.value)));
+  } catch {
+    // request cookies are unavailable outside a server render
   }
 
   const base = await getApiBase(apiBase);
@@ -182,6 +191,17 @@ export const dataService = {
     }
     const res = await apiFetch<LoginResponse>("/api/auth/refresh", { method: "POST" }, token);
     return { ...res, user: mapApiUser(res.user) };
+  },
+
+  async getAuthSession(token?: string): Promise<User | null> {
+    if (USE_MOCK) return mockData.currentUser as User;
+    try {
+      const res = await apiFetch<{ user: User }>("/api/auth/session", {}, token);
+      return res.user ? mapApiUser(res.user) : null;
+    } catch (error) {
+      if (isAuthExpiredError(error)) logoutAndRedirect();
+      return null;
+    }
   },
 
   async getUsers(token?: string, projectId?: number): Promise<User[]> {
@@ -279,13 +299,13 @@ export const dataService = {
       const communications = (raw.communications || []).map(mapApiCommunication);
       const tasks = mapApiTasksFromProject(raw).map((task) => ({
         ...task,
-        project: { id: project.id, name: project.name },
+        project: { id: project.id, name: project.name, alter_no: project.alter_no || null },
       }));
       const tasklists = mapApiTasklistsFromProject(raw).map((list) => ({
         ...list,
         tasks: list.tasks.map((task) => ({
           ...task,
-          project: { id: project.id, name: project.name },
+          project: { id: project.id, name: project.name, alter_no: project.alter_no || null },
         })),
       }));
       return { project, communications, tasks, tasklists };
@@ -307,13 +327,13 @@ export const dataService = {
           communications: (raw.communications || []).map(mapApiCommunication),
           tasks: mapApiTasksFromProject(raw).map((task) => ({
             ...task,
-            project: { id: project.id, name: project.name },
+            project: { id: project.id, name: project.name, alter_no: project.alter_no || null },
           })),
           tasklists: mapApiTasklistsFromProject(raw).map((list) => ({
             ...list,
             tasks: list.tasks.map((task) => ({
               ...task,
-              project: { id: project.id, name: project.name },
+              project: { id: project.id, name: project.name, alter_no: project.alter_no || null },
             })),
           })),
         };
@@ -506,7 +526,7 @@ export const dataService = {
           const project = mapApiProject(raw);
           return mapApiTasksFromProject(raw).map((task) => ({
             ...task,
-            project: { id: project.id, name: project.name },
+            project: { id: project.id, name: project.name, alter_no: project.alter_no || null },
           }));
         });
         return projectId ? tasks.filter((t) => t.project_id === projectId) : tasks;
@@ -1134,20 +1154,38 @@ export const dataService = {
     }, { layers: [], events: [] });
   },
 
-  async getPortalAccess(token?: string): Promise<{ vehicles: boolean; correspondence: boolean; records: boolean }> {
-    if (USE_MOCK) return { vehicles: true, correspondence: true, records: true };
+  async getPortalAccess(token?: string): Promise<{
+    vehicles: boolean;
+    correspondence: boolean;
+    records: boolean;
+    subcontractors: boolean;
+    request_logs: boolean;
+  }> {
+    if (USE_MOCK) {
+      return { vehicles: true, correspondence: true, records: true, subcontractors: true, request_logs: true };
+    }
     return readOrFallback(async () => {
-      const res = await apiFetch<{ vehicles?: boolean; correspondence?: boolean; records?: boolean }>(
-        "/api/auth/access",
-        {},
-        token
-      );
+      const res = await apiFetch<{
+        vehicles?: boolean;
+        correspondence?: boolean;
+        records?: boolean;
+        subcontractors?: boolean;
+        request_logs?: boolean;
+      }>("/api/auth/access", {}, token);
       return {
         vehicles: Boolean(res.vehicles),
         correspondence: Boolean(res.correspondence),
         records: Boolean(res.records),
+        subcontractors: Boolean(res.subcontractors),
+        request_logs: Boolean(res.request_logs),
       };
-    }, { vehicles: false, correspondence: false, records: false });
+    }, {
+      vehicles: false,
+      correspondence: false,
+      records: false,
+      subcontractors: false,
+      request_logs: false,
+    });
   },
 
   async canViewVehicles(token?: string): Promise<boolean> {
@@ -1347,6 +1385,8 @@ export const dataService = {
           id: 1,
           title: "Onay bekleyen başvuru",
           message: "İzin formu onayınızı bekliyor",
+          type: "form",
+          level: "action",
           read: false,
           created_at: new Date().toISOString(),
           link: "/submissions",
@@ -1359,7 +1399,11 @@ export const dataService = {
         {},
         token
       );
-      return res.notifications || [];
+      return (res.notifications || []).map((note) => ({
+        ...note,
+        body: note.body || note.message || null,
+        message: note.message || note.body || null,
+      }));
     }, []);
   },
 
@@ -1374,7 +1418,55 @@ export const dataService = {
       ]);
       const query = q.toLowerCase();
       const match = (text?: string | null) => (text || "").toLowerCase().includes(query);
+      const items = [
+        ...projects
+          .filter((p) => match(p.name) || match(p.client))
+          .map((p) => ({
+            type: "project" as const,
+            id: p.id,
+            title: p.name,
+            subtitle: p.client || "",
+            href: `/projects/${p.id}`,
+          })),
+        ...users
+          .filter((u) => match(u.first_name) || match(u.last_name) || match(u.email))
+          .map((u) => ({
+            type: "person" as const,
+            id: u.id,
+            title: `${u.first_name || ""} ${u.last_name || ""}`.trim(),
+            subtitle: u.email || "",
+            href: `/people/${u.id}`,
+          })),
+        ...communications
+          .filter((c) => match(c.subject) || match(c.institution))
+          .map((c) => ({
+            type: "communication" as const,
+            id: c.id,
+            title: c.subject,
+            subtitle: c.institution || "",
+            href: `/correspondence?open=${c.id}`,
+          })),
+        ...files
+          .filter((f) => match(f.name))
+          .map((f) => ({
+            type: "file" as const,
+            id: f.id,
+            title: f.name,
+            subtitle: f.project_name || "",
+            href: `/files?open=${f.id}`,
+          })),
+        ...tasks
+          .filter((t) => match(t.title))
+          .map((t) => ({
+            type: "task" as const,
+            id: t.id,
+            title: t.title,
+            subtitle: t.project?.name || "",
+            href: `/tasks?open=${t.id}`,
+          })),
+      ];
       return {
+        items,
         projects: projects.filter((p) => match(p.name) || match(p.client)),
         users: users.filter(
           (u) => match(u.first_name) || match(u.last_name) || match(u.email)
@@ -1387,13 +1479,16 @@ export const dataService = {
     const params = new URLSearchParams({ q });
     if (types) params.set("types", types);
     return readOrFallback(async () => {
-      const res = await apiFetch<{ results: SearchResults }>(
+      const res = await apiFetch<SearchResults & { results?: SearchResults; items?: SearchResults["items"] }>(
         `/api/system/search?${params.toString()}`,
         {},
         token
       );
-      return res.results || {};
-    }, {});
+      return {
+        ...(res.results || {}),
+        items: res.items || res.results?.items || [],
+      };
+    }, { items: [] });
   },
 
   async getHealth(token?: string): Promise<HealthStatus | null> {
@@ -1427,5 +1522,64 @@ export const dataService = {
       );
       return res.audit || [];
     }, []);
+  },
+
+  async getRequestLogs(
+    token: string | undefined,
+    params: {
+      page?: number;
+      limit?: number;
+      user_id?: number | string;
+      method?: string;
+      path?: string;
+      q?: string;
+      date_from?: string;
+      date_to?: string;
+      group_by?: string;
+    } = {}
+  ): Promise<ApiRequestLogsResult> {
+    const empty: ApiRequestLogsResult = {
+      logs: [],
+      groups: [],
+      meta: { total: 0, page: 1, limit: params.limit || 50, group_by: params.group_by || "none" },
+    };
+    if (USE_MOCK) {
+      return {
+        logs: [
+          {
+            id: 1,
+            user_id: 1,
+            user_name: "Demo Kullanıcı",
+            user_email: "demo@ornek.com",
+            method: "GET",
+            path: "/api/projects",
+            status_code: 200,
+            duration_ms: 42,
+            ip: "127.0.0.1",
+            created_at: new Date().toISOString(),
+          },
+        ],
+        groups: [{ key: "1", label: "Demo Kullanıcı", count: 1 }],
+        meta: { total: 1, page: 1, limit: 50, group_by: params.group_by || "none" },
+      };
+    }
+    return readOrFallback(async () => {
+      const query = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value === undefined || value === null || value === "") return;
+        query.set(key, String(value));
+      });
+      const qs = query.toString();
+      const res = await apiFetch<ApiRequestLogsResult & { success?: boolean }>(
+        `/api/system/request-logs${qs ? `?${qs}` : ""}`,
+        {},
+        token
+      );
+      return {
+        logs: res.logs || [],
+        groups: res.groups || [],
+        meta: res.meta || empty.meta,
+      };
+    }, empty);
   },
 };

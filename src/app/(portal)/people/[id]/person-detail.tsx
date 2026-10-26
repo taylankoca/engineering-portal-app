@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { ArrowLeft, Mail, MapPin, Phone } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/i18n/context";
 import { localeTag } from "@/i18n/translations";
-import { formatDate, getInitials } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import type { User } from "@/types";
 
 export function PersonDetail({ user }: { user: User }) {
@@ -25,11 +25,7 @@ export function PersonDetail({ user }: { user: User }) {
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-4">
-          <Avatar className="h-16 w-16">
-            <AvatarFallback className="text-lg">
-              {getInitials(user.first_name, user.last_name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar user={user} className="h-16 w-16" fallbackClassName="text-lg" />
           <div>
             <CardTitle className="text-2xl">
               {user.first_name} {user.last_name}
@@ -97,7 +93,9 @@ export function PersonDetail({ user }: { user: User }) {
                   <li key={item.id} className="rounded-md border px-3 py-2">
                     <p className="font-medium">{item.name || t("settings", "asset")}</p>
                     {item.description ? (
-                      <p className="text-muted-foreground">{item.description}</p>
+                      <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-sm text-muted-foreground">
+                        {item.description}
+                      </pre>
                     ) : null}
                   </li>
                 ))}

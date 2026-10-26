@@ -5,20 +5,24 @@ import {
   isAuthExpiredError,
   logoutAndRedirect,
 } from "@/lib/server-errors";
-import type { Project } from "@/types";
+import type { Project, User } from "@/types";
 
 export default async function ProjectsPage() {
   const token = await getAuthToken();
   let projects: Project[] = [];
+  let users: User[] = [];
   let loadError: string | null = null;
 
   try {
-    projects = await dataService.getProjectsOrThrow(token);
+    [projects, users] = await Promise.all([
+      dataService.getProjectsOrThrow(token),
+      dataService.getUsers(token),
+    ]);
   } catch (error) {
     if (isAuthExpiredError(error)) logoutAndRedirect();
     loadError =
-      error instanceof Error ? error.message : "Projeler yüklenemedi";
+      error instanceof Error ? error.message : "PROJECTS_LOAD_FAILED";
   }
 
-  return <ProjectsClient projects={projects} loadError={loadError} />;
+  return <ProjectsClient projects={projects} users={users} loadError={loadError} />;
 }

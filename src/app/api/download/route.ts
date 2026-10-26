@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { API_COOKIE, resolveApiBase } from "@/lib/api-hosts";
+import { VIEW_COOKIE, parseViewCookie, viewOmitHeaders } from "@/lib/view-as";
 
 export async function POST(request: NextRequest) {
   const apiBase = resolveApiBase(request.cookies.get(API_COOKIE)?.value);
@@ -14,6 +15,7 @@ export async function POST(request: NextRequest) {
       Accept: "application/json",
       "User-Agent": "EngineeringPortalApp/1.0",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...viewOmitHeaders(parseViewCookie(request.cookies.get(VIEW_COOKIE)?.value)),
     },
     body,
   });

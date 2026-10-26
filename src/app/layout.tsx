@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Engineering Portal",
-  description: "İnşaat ve mühendislik şirketleri için kurumsal portal ve proje yönetim platformu",
+  description: "Engineering Portal demo for construction and engineering offices",
 };
 
 export default function RootLayout({

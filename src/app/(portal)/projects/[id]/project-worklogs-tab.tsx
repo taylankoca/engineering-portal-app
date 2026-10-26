@@ -13,9 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   WorklogFilters,
   worklogDay,
@@ -28,7 +30,7 @@ import { formatDate } from "@/lib/utils";
 import { useI18n } from "@/i18n/context";
 import type { ProjectWorklog } from "@/types";
 
-const WORKDAY_HOURS = 8;
+const WORKDAY_HOURS = 9;
 
 function todayLocalDate(): string {
   const now = new Date();
@@ -42,10 +44,10 @@ function workDate(log: ProjectWorklog): string {
   return worklogDay(log.worked_at || log.created_at);
 }
 
-function personName(log: ProjectWorklog): string {
-  if (!log.user) return "Bir kullanıcı";
+function personName(log: ProjectWorklog, userFallback = "User"): string {
+  if (!log.user) return userFallback;
   const name = `${log.user.first_name || ""} ${log.user.last_name || ""}`.trim();
-  return name || "Bir kullanıcı";
+  return name || userFallback;
 }
 
 function logHours(log: ProjectWorklog): number {
@@ -62,18 +64,28 @@ function formatHoursTr(value: number): string {
   return String(rounded).replace(".", ",");
 }
 
-function summarizeHours(total: number) {
+type HourSummaryLabels = {
+  zero: string;
+  fullDay: string;
+  halfDay: string;
+  dayWithOvertime: (hours: string) => string;
+  hoursOnly: (hours: string) => string;
+};
+
+function summarizeHours(total: number, labels?: HourSummaryLabels) {
   const regular = Math.min(Math.max(total, 0), WORKDAY_HOURS);
   const overtime = Math.max(0, total - WORKDAY_HOURS);
-  let label = "0 saat";
+  let label = labels?.zero || "0";
   if (overtime > 0) {
-    label = `1 gün ${formatHoursTr(overtime)} saat`;
+    label = labels
+      ? labels.dayWithOvertime(formatHoursTr(overtime))
+      : `1 gün ${formatHoursTr(overtime)} saat`;
   } else if (total >= WORKDAY_HOURS) {
-    label = "1 gün";
+    label = labels?.fullDay || "1";
   } else if (Math.abs(total - WORKDAY_HOURS / 2) < 0.05) {
-    label = "Yarım gün";
+    label = labels?.halfDay || "½";
   } else if (total > 0) {
-    label = `${formatHoursTr(total)} saat`;
+    label = labels ? labels.hoursOnly(formatHoursTr(total)) : formatHoursTr(total);
   }
   return { total, regular, overtime, label };
 }
@@ -87,19 +99,19 @@ type DayGroup = {
   summary: ReturnType<typeof summarizeHours>;
 };
 
-function peopleFromLogs(logs: ProjectWorklog[]): WorklogPersonOption[] {
+function peopleFromLogs(logs: ProjectWorklog[], userFallback: string): WorklogPersonOption[] {
   const map = new Map<number, string>();
   logs.forEach((log) => {
     const id = Number(log.user_id || log.user?.id || 0);
     if (!id || map.has(id)) return;
-    map.set(id, personName(log));
+    map.set(id, personName(log, userFallback));
   });
   return Array.from(map.entries())
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name, "tr"));
 }
 
-function groupLogs(logs: ProjectWorklog[]): DayGroup[] {
+function groupLogs(logs: ProjectWorklog[], userFallback: string, hourLabels: HourSummaryLabels): DayGroup[] {
   const map = new Map<string, DayGroup>();
   logs.forEach((log) => {
     const date = workDate(log) || "—";
@@ -113,9 +125,9 @@ function groupLogs(logs: ProjectWorklog[]): DayGroup[] {
         key,
         date,
         userId,
-        name: personName(log),
+        name: personName(log, userFallback),
         logs: [log],
-        summary: summarizeHours(0),
+        summary: summarizeHours(0, hourLabels),
       });
     }
   });
@@ -124,7 +136,10 @@ function groupLogs(logs: ProjectWorklog[]): DayGroup[] {
     .map((group) => ({
       ...group,
       logs: group.logs.slice().sort((a, b) => (b.id || 0) - (a.id || 0)),
-      summary: summarizeHours(group.logs.reduce((sum, log) => sum + logHours(log), 0)),
+      summary: summarizeHours(
+        group.logs.reduce((sum, log) => sum + logHours(log), 0),
+        hourLabels
+      ),
     }))
     .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, "tr"));
 }
@@ -186,6 +201,14 @@ export function ProjectWorklogsTab({
     halfday: workdayLabels.half,
     hours: workdayLabels.hours,
   };
+  const userFallback = t("workLogs", "userFallback");
+  const hourLabels: HourSummaryLabels = {
+    zero: t("workLogs", "zeroHours"),
+    fullDay: t("workLogs", "fullDay"),
+    halfDay: t("workLogs", "halfDay"),
+    dayWithOvertime: (hours) => t("workLogs", "dayWithOvertime", { hours }),
+    hoursOnly: (hours) => t("workLogs", "hoursOnly", { hours }),
+  };
   const [logs, setLogs] = useState(initialLogs);
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -210,7 +233,10 @@ export function ProjectWorklogsTab({
     if (viewerId == null) return [];
     return logs.filter((log) => Number(log.user_id || log.user?.id) === Number(viewerId));
   }, [logs, canSeeAll, viewerId]);
-  const people = useMemo(() => peopleFromLogs(visibleLogs), [visibleLogs]);
+  const people = useMemo(
+    () => peopleFromLogs(visibleLogs, userFallback),
+    [visibleLogs, userFallback]
+  );
   const filteredLogs = useMemo(
     () =>
       visibleLogs.filter((log) => {
@@ -220,7 +246,10 @@ export function ProjectWorklogsTab({
       }),
     [visibleLogs, personId, dateFrom, dateTo]
   );
-  const groups = useMemo(() => groupLogs(filteredLogs), [filteredLogs]);
+  const groups = useMemo(
+    () => groupLogs(filteredLogs, userFallback, hourLabels),
+    [filteredLogs, userFallback, hourLabels]
+  );
   const openGroup = groups.find((group) => group.key === dayKey) || null;
 
   const openCreate = (date = "") => {
@@ -251,7 +280,7 @@ export function ProjectWorklogsTab({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (type === "hours" && (!hours || Number(hours) <= 0)) {
-      toast.error("Saat girin");
+      toast.error(t("workLogs", "hoursRequired"));
       return;
     }
     setSaving(true);
@@ -265,17 +294,17 @@ export function ProjectWorklogsTab({
       if (editing) {
         const result = await portalApi.updateProjectWorklog(projectId, editing.id, body);
         upsertLog((result.worklog as ProjectWorklog) || { ...editing, ...body });
-        toast.success("Kayıt güncellendi");
+        toast.success(t("workLogs", "updated"));
       } else {
         const result = await portalApi.createProjectWorklog(projectId, body);
         upsertLog(result.worklog as ProjectWorklog);
-        toast.success("Çalışma kaydı eklendi");
+        toast.success(t("workLogs", "created"));
       }
       setFormOpen(false);
       setEditing(null);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kaydedilemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -287,11 +316,11 @@ export function ProjectWorklogsTab({
     try {
       await portalApi.deleteProjectWorklog(projectId, deleteTarget.id);
       setLogs((prev) => prev.filter((log) => log.id !== deleteTarget.id));
-      toast.success("Kayıt silindi");
+      toast.success(t("workLogs", "deleted"));
       setDeleteTarget(null);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     } finally {
       setSaving(false);
     }
@@ -308,7 +337,7 @@ export function ProjectWorklogsTab({
         entryLabel(log, workdayLabels),
         log.description || "",
       ]);
-    downloadExcel(`proje-${projectId}-calisma.xls`, ["Tarih", "Kişi", "Tür", "Süre", "Açıklama"], rows);
+    downloadExcel(`proje-${projectId}-calisma.xls`, [t("fields", "date"), t("fields", "person"), t("workLogs", "type"), t("workLogs", "duration"), t("fields", "description")], rows);
   };
 
   return (
@@ -326,18 +355,18 @@ export function ProjectWorklogsTab({
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" onClick={download}>
             <Download className="mr-1 h-4 w-4" />
-            Excel
+            {t("common", "exportExcel")}
           </Button>
           <Button size="sm" onClick={() => openCreate()}>
             <Plus className="mr-1 h-4 w-4" />
-            Kayıt Ekle
+            {t("projects", "addRecord")}
           </Button>
         </div>
       </div>
 
       {groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {visibleLogs.length === 0 ? "Çalışma kaydı yok." : "Filtreye uyan çalışma kaydı yok."}
+          {visibleLogs.length === 0 ? t("workLogs", "empty") : t("workLogs", "emptyFilter")}
         </p>
       ) : (
         <div className="space-y-3">
@@ -427,15 +456,15 @@ export function ProjectWorklogsTab({
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? "Kaydı düzenle" : "Çalışma kaydı ekle"}</DialogTitle>
+            <DialogTitle>{editing ? t("workLogs", "editTitle") : t("workLogs", "addTitle")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-2">
               <Label>{t("fields", "kind")}</Label>
               <Select value={type} onChange={(e) => setType(e.target.value)}>
                 <option value="hours">Saat</option>
-                <option value="day">Tam gün</option>
-                <option value="halfday">Yarım gün</option>
+                <option value="day">{t("fields", "fullDay")}</option>
+                <option value="halfday">{t("fields", "halfDay")}</option>
               </Select>
             </div>
             {type === "hours" && (
@@ -450,24 +479,29 @@ export function ProjectWorklogsTab({
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  8 saati aşan süre aynı günde fazla mesai olarak birikir.
+                  Bir gün 9 saattir.
                 </p>
               </div>
             )}
             <div className="space-y-2">
               <Label>{t("fields", "date")}</Label>
-              <Input type="date" value={workedAt} onChange={(e) => setWorkedAt(e.target.value)} required />
+              <DateInput value={workedAt} onChange={(e) => setWorkedAt(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label>{t("fields", "description")}</Label>
-              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                className="min-h-[4.5rem]"
+              />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
-                Vazgeç
+                {t("common", "discard")}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Kaydediliyor..." : editing ? "Kaydet" : "Ekle"}
+                {saving ? t("common", "saving") : editing ? t("common", "save") : t("common", "add")}
               </Button>
             </DialogFooter>
           </form>
@@ -477,17 +511,17 @@ export function ProjectWorklogsTab({
       <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Kayıt silinsin mi?</DialogTitle>
+            <DialogTitle>{t("workLogs", "deleteConfirm")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             {deleteTarget ? `${entryLabel(deleteTarget, workdayLabels)}` : ""}
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
-              Vazgeç
+              {t("common", "discard")}
             </Button>
             <Button type="button" variant="destructive" disabled={saving} onClick={handleDelete}>
-              {saving ? "Siliniyor..." : "Sil"}
+              {saving ? t("common", "deleting") : t("common", "delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

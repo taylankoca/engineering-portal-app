@@ -9,6 +9,7 @@ import type {
   ProjectComment,
   ProjectHistoryNote,
   ProjectMember,
+  ProjectSite,
   ProjectWorklog,
   Subcontractor,
   Task,
@@ -34,8 +35,13 @@ export interface ApiProjectRaw {
   location?: string | null;
   employer?: string | null;
   alter_project_no?: string | null;
+  physical_progress?: number | string | null;
+  physical_progress_in_progress?: number | string | null;
+  financial_progress?: number | string | null;
+  can_view_progress?: boolean;
   parsed_data?: ParsedData;
   members?: ProjectMember[];
+  sites?: ProjectSite[];
   subcontractors?: Subcontractor[];
   comments?: ProjectComment[];
   worklogs?: ProjectWorklog[];
@@ -57,7 +63,14 @@ export interface ApiTaskRaw {
   user_id?: number;
   note?: string | null;
   group_name?: string | null;
-  project?: { id: number; name: string; slug?: string; status?: string } | null;
+  project?: {
+    id: number;
+    name: string;
+    slug?: string;
+    status?: string;
+    alter_project_no?: string | null;
+    alter_no?: string | null;
+  } | null;
   user?: User | null;
   completed_at?: string | null;
   cancelled_at?: string | null;
@@ -80,6 +93,9 @@ export interface ApiPortalFileRaw {
   category?: string | null;
   project_id?: number | null;
   project_name?: string | null;
+  user_id?: number | null;
+  can_manage?: boolean;
+  can_upload_version?: boolean;
   file_url?: string | null;
   download_url?: string | null;
   updated_at?: string | null;
@@ -145,6 +161,35 @@ export interface ApiWorkPlanItemRaw {
   task?: string | null;
   status?: string | null;
   due_date?: string | null;
+  start_date?: string | null;
+  item_no?: string | number | null;
+  weight_percent?: number | string | null;
+  amount?: number | string | null;
+  delivery_days?: number | string | null;
+  submitted_on?: string | null;
+  submitted_actual_on?: string | null;
+  start_actual_on?: string | null;
+  approval_days?: number | string | null;
+  approved_on?: string | null;
+  approved_actual_on?: string | null;
+  elapsed_days?: number | string | null;
+  row_kind?: string | null;
+  program_sort?: number | string | null;
+  entries?: ApiWorkPlanEntryRaw[];
+}
+
+export interface ApiWorkPlanEntryRaw {
+  id: number;
+  kind?: string | null;
+  body?: string | null;
+  happened_on?: string | null;
+  approval_days?: number | string | null;
+  approved_on?: string | null;
+  submitted_on?: string | null;
+  previous_approval_days?: number | string | null;
+  previous_approved_on?: string | null;
+  user_name?: string | null;
+  created_at?: string | null;
 }
 
 export interface ApiFileMetaRaw {
@@ -152,6 +197,12 @@ export interface ApiFileMetaRaw {
   name?: string;
   extension?: string | null;
   available?: boolean;
+}
+
+export interface ApiCommunicationTagRaw {
+  key?: string;
+  label?: string;
+  color?: string;
 }
 
 export interface ApiCommunicationRaw {
@@ -168,6 +219,8 @@ export interface ApiCommunicationRaw {
   document_at?: string | null;
   commtype?: string | null;
   summary?: string | null;
+  tags?: ApiCommunicationTagRaw[];
+  can_tag?: boolean;
   letter_file?: ApiFileMetaRaw | null;
   attachment_files?: ApiFileMetaRaw[];
   file_url?: string | null;
@@ -175,7 +228,28 @@ export interface ApiCommunicationRaw {
   attachment_url?: string | null;
   file?: { file_name?: string; path?: string; extension?: string } | null;
   attachments?: Array<{ file_name?: string; path?: string; extension?: string }>;
-  project?: { id: number; name: string; slug?: string; status?: string } | null;
+  project?: {
+    id: number;
+    name: string;
+    slug?: string;
+    status?: string;
+    alter_project_no?: string | null;
+    alter_no?: string | null;
+  } | null;
+}
+
+function projectBrief(raw?: {
+  id: number;
+  name: string;
+  alter_project_no?: string | null;
+  alter_no?: string | null;
+} | null) {
+  if (!raw?.id) return null;
+  return {
+    id: raw.id,
+    name: raw.name,
+    alter_no: raw.alter_project_no || raw.alter_no || null,
+  };
 }
 
 function pickParsed(parsed: ParsedData | undefined, ...keys: string[]): string | undefined {
@@ -220,12 +294,33 @@ export function mapApiProject(raw: ApiProjectRaw): Project {
     alter_no: raw.alter_project_no || pickParsed(parsed, "alter_project_no", "alter_no"),
     client: raw.employer || pickParsed(parsed, "employer", "client"),
     location: pickParsed(parsed, "location") || raw.location || undefined,
-    physical_progress: toNumber(pickParsed(parsed, "physical_progress")),
-    financial_progress: toNumber(pickParsed(parsed, "financial_progress")),
+    physical_progress: toNumber(
+      raw.physical_progress != null && raw.physical_progress !== ""
+        ? raw.physical_progress
+        : pickParsed(parsed, "physical_progress")
+    ),
+    physical_progress_in_progress: toNumber(
+      raw.physical_progress_in_progress != null && raw.physical_progress_in_progress !== ""
+        ? raw.physical_progress_in_progress
+        : 0
+    ),
+    financial_progress: toNumber(
+      raw.financial_progress != null && raw.financial_progress !== ""
+        ? raw.financial_progress
+        : pickParsed(parsed, "financial_progress")
+    ),
+    can_view_progress: Boolean(raw.can_view_progress),
     cover_image: null,
     members: (raw.members || []).map((member) => ({
       ...member,
       user: member.user ? mapApiUser(member.user) : member.user,
+    })),
+    sites: (raw.sites || []).map((site) => ({
+      ...site,
+      members: (site.members || []).map((member) => ({
+        ...member,
+        user: member.user ? mapApiUser(member.user) : member.user,
+      })),
     })),
     subcontractors: raw.subcontractors || [],
     comments: raw.comments || [],
@@ -239,6 +334,13 @@ export function mapApiProject(raw: ApiProjectRaw): Project {
 export function mapApiCommunication(raw: ApiCommunicationRaw): Communication {
   const letterFile = mapApiFileMeta(raw.letter_file, raw.file, raw.file_url);
   const attachmentFiles = mapApiAttachmentFiles(raw);
+  const tags = (raw.tags || [])
+    .map((tag) => ({
+      key: String(tag.key || "").trim(),
+      label: String(tag.label || tag.key || "").trim(),
+      color: String(tag.color || "#64748B").trim() || "#64748B",
+    }))
+    .filter((tag) => tag.key);
 
   return {
     id: raw.id,
@@ -251,12 +353,14 @@ export function mapApiCommunication(raw: ApiCommunicationRaw): Communication {
     document_at: raw.document_at || null,
     commtype: raw.commtype || null,
     summary: normalizeCommunicationSummary(raw.summary),
+    tags,
+    can_tag: Boolean(raw.can_tag),
     letter_file: letterFile,
     attachment_files: attachmentFiles,
     file_url: null,
     attachment_url: null,
     attachment_urls: [],
-    project: raw.project ? { id: raw.project.id, name: raw.project.name } : null,
+    project: projectBrief(raw.project),
   };
 }
 
@@ -349,7 +453,7 @@ export function mapApiTasksFromProject(raw: ApiProjectRaw): Task[] {
   const seen = new Set<number>();
 
   for (const tasklist of raw.tasklists || []) {
-    const groupName = tasklist.name || "Görevler";
+    const groupName = tasklist.name || "__default_list__";
     for (const task of tasklist.tasks || []) {
       const mapped = mapApiTask(task, raw.id, groupName);
       if (!seen.has(mapped.id)) {
@@ -372,7 +476,7 @@ export function mapApiTasksFromProject(raw: ApiProjectRaw): Task[] {
 
 export function mapApiTasklistsFromProject(raw: ApiProjectRaw): Tasklist[] {
   const lists = (raw.tasklists || []).map((tasklist) => {
-    const name = tasklist.name || "Görevler";
+    const name = tasklist.name || "__default_list__";
     return {
       id: Number(tasklist.id || 0),
       project_id: raw.id,
@@ -390,7 +494,7 @@ export function mapApiTasklistsFromProject(raw: ApiProjectRaw): Tasklist[] {
     lists.push({
       id: 0,
       project_id: raw.id,
-      name: "Diğer",
+      name: "__other__",
       tasks: orphans,
     });
   }
@@ -411,7 +515,7 @@ export function mapApiTaskComment(raw: Record<string, unknown>): TaskComment {
 }
 
 export function mapApiTask(raw: ApiTaskRaw, fallbackProjectId = 0, fallbackGroup = ""): Task {
-  const title = raw.title || raw.name || "Görev";
+  const title = raw.title || raw.name || "__task__";
   let status: Task["status"] = "open";
   if (raw.cancelled_at || raw.status === "cancelled" || raw.status === "canceled") {
     status = "cancelled";
@@ -427,7 +531,10 @@ export function mapApiTask(raw: ApiTaskRaw, fallbackProjectId = 0, fallbackGroup
     id: raw.id,
     project_id: projectId || null,
     tasklist_id: raw.tasklist_id != null ? Number(raw.tasklist_id) : null,
-    group_name: raw.group_name || fallbackGroup || (raw.tasklist_id ? "Görevler" : "Yönetimden Gelen Görev"),
+    group_name:
+      raw.group_name ||
+      fallbackGroup ||
+      (raw.tasklist_id ? "__default_list__" : "__mgmt_group__"),
     title,
     status,
     assignee_ids: raw.user_id ? [raw.user_id] : [],
@@ -442,12 +549,7 @@ export function mapApiTask(raw: ApiTaskRaw, fallbackProjectId = 0, fallbackGroup
     can_transition: raw.can_transition,
     can_manage: raw.can_manage,
     user: raw.user || null,
-    project:
-      raw.project && raw.project.id
-        ? { id: raw.project.id, name: raw.project.name }
-        : projectId
-          ? { id: projectId, name: "" }
-          : undefined,
+    project: projectBrief(raw.project) || (projectId ? { id: projectId, name: "", alter_no: null } : undefined),
   };
 }
 
@@ -524,6 +626,9 @@ export function mapApiPortalFile(raw: ApiPortalFileRaw): PortalFile {
     type,
     project_id: raw.project_id ? Number(raw.project_id) : null,
     project_name: raw.project_id ? raw.project_name : null,
+    user_id: raw.user_id != null ? Number(raw.user_id) : null,
+    can_manage: Boolean(raw.can_manage),
+    can_upload_version: Boolean(raw.can_upload_version ?? raw.can_manage),
     versions,
     updated_at: raw.updated_at || raw.created_at || "",
     file_url: null,
@@ -543,6 +648,12 @@ export function mapApiWorkPlanItem(raw: ApiWorkPlanItemRaw): WorkPlanItem {
     status = "cancelled";
   }
 
+  const numberOrNull = (value: number | string | null | undefined) => {
+    if (value === null || value === undefined || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
   return {
     id: raw.id,
     project_id: raw.project_id,
@@ -550,6 +661,33 @@ export function mapApiWorkPlanItem(raw: ApiWorkPlanItemRaw): WorkPlanItem {
     task: raw.task || "",
     status,
     due_date: raw.due_date || null,
+    start_date: raw.start_date || null,
+    item_no: raw.item_no === null || raw.item_no === undefined || raw.item_no === "" ? null : String(raw.item_no),
+    weight_percent: numberOrNull(raw.weight_percent),
+    amount: numberOrNull(raw.amount),
+    delivery_days: numberOrNull(raw.delivery_days),
+    submitted_on: raw.submitted_on || null,
+    submitted_actual_on: raw.submitted_actual_on || null,
+    start_actual_on: raw.start_actual_on || null,
+    approval_days: numberOrNull(raw.approval_days),
+    approved_on: raw.approved_on || null,
+    approved_actual_on: raw.approved_actual_on || null,
+    elapsed_days: numberOrNull(raw.elapsed_days),
+    row_kind: raw.row_kind || null,
+    program_sort: numberOrNull(raw.program_sort),
+    entries: (raw.entries || []).map((entry) => ({
+      id: entry.id,
+      kind: entry.kind || "note",
+      body: entry.body || null,
+      happened_on: entry.happened_on || null,
+      approval_days: numberOrNull(entry.approval_days),
+      approved_on: entry.approved_on || null,
+      submitted_on: entry.submitted_on || null,
+      previous_approval_days: numberOrNull(entry.previous_approval_days),
+      previous_approved_on: entry.previous_approved_on || null,
+      user_name: entry.user_name || null,
+      created_at: entry.created_at || null,
+    })),
   };
 }
 

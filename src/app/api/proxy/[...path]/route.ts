@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { API_COOKIE, resolveApiBase } from "@/lib/api-hosts";
+import { VIEW_COOKIE, parseViewCookie, viewOmitHeaders } from "@/lib/view-as";
 
 async function proxyRequest(request: NextRequest, path: string[]) {
   const apiBase = resolveApiBase(request.cookies.get(API_COOKIE)?.value);
@@ -15,6 +16,7 @@ async function proxyRequest(request: NextRequest, path: string[]) {
   const contentType = request.headers.get("content-type");
   if (contentType) headers["Content-Type"] = contentType;
   if (token) headers["Authorization"] = `Bearer ${token}`;
+  Object.assign(headers, viewOmitHeaders(parseViewCookie(request.cookies.get(VIEW_COOKIE)?.value)));
 
   const init: RequestInit = {
     method: request.method,

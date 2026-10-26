@@ -8,12 +8,15 @@ import {
   useMemo,
   useState,
 } from "react";
-import { translations, type Locale, locales } from "./translations";
+import { setAppDateLocale } from "./date-locale";
+import { localeTag, translations, type Locale, locales } from "./translations";
+
+type TranslateVars = Record<string, string | number>;
 
 interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (section: keyof (typeof translations)["tr"], key: string) => string;
+  t: (section: keyof (typeof translations)["tr"], key: string, vars?: TranslateVars) => string;
   locales: typeof locales;
 }
 
@@ -30,6 +33,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    setAppDateLocale(localeTag(locale));
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale === "ur" ? "ur" : locale;
+    }
+  }, [locale]);
+
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     localStorage.setItem("engineering-portal-locale", next);
@@ -37,10 +47,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const t = useCallback(
-    (section: keyof (typeof translations)["tr"], key: string) => {
-      const current = translations[locale][section] as Record<string, string>;
-      const base = translations.tr[section] as Record<string, string>;
-      return current[key] || base[key] || key;
+    (section: keyof (typeof translations)["tr"], key: string, vars?: TranslateVars) => {
+      const current = translations[locale][section] as Record<string, string> | undefined;
+      const base = translations.tr[section] as Record<string, string> | undefined;
+      let text = current?.[key] || base?.[key] || key;
+      if (vars) {
+        for (const [name, value] of Object.entries(vars)) {
+          text = text.split(`{${name}}`).join(String(value));
+        }
+      }
+      return text;
     },
     [locale]
   );

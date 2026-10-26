@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Plus, Minus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -19,10 +19,60 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canonicalProjectStatus } from "@/lib/project-status";
+import { projectDisplayName } from "@/lib/project-label";
 import { portalApi } from "@/lib/portal-client";
-import { getInitials } from "@/lib/utils";
+import { membersWithPhotos, usersById, withPhotoUrl } from "@/lib/user-photos";
 import { useI18n } from "@/i18n/context";
-import type { Project, Unit, User } from "@/types";
+import type { Project, ProjectMember, Unit, User } from "@/types";
+
+function isProjectManager(role?: string | null) {
+  return String(role || "").toLowerCase() === "admin";
+}
+
+function sortMembersByRole(members: ProjectMember[]) {
+  return [...members]
+    .filter((member) => member.user)
+    .sort((a, b) => {
+      const byRole = (isProjectManager(a.role) ? 0 : 1) - (isProjectManager(b.role) ? 0 : 1);
+      if (byRole !== 0) return byRole;
+      const nameA = `${a.user?.first_name || ""} ${a.user?.last_name || ""}`.trim();
+      const nameB = `${b.user?.first_name || ""} ${b.user?.last_name || ""}`.trim();
+      return nameA.localeCompare(nameB, "tr");
+    });
+}
+
+function ProjectMemberChips({
+  members,
+  users,
+  roleLabel,
+}: {
+  members: ProjectMember[];
+  users: User[];
+  roleLabel: (role?: string | null) => string;
+}) {
+  const ordered = sortMembersByRole(membersWithPhotos(members, users));
+  if (ordered.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {ordered.map((member) => (
+        <div key={member.id} className="flex items-center gap-2 rounded-md border px-2 py-1">
+          <UserAvatar
+            user={member.user}
+            className="h-6 w-6"
+            fallbackClassName="text-[8px]"
+          />
+          <div>
+            <p className="text-xs font-medium">
+              {member.user?.first_name} {member.user?.last_name}
+            </p>
+            <p className="text-[10px] text-muted-foreground">{roleLabel(member.role)}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function UnitMemberAdd({
   unitId,
@@ -35,6 +85,7 @@ function UnitMemberAdd({
   unitUserIds: number[];
   onAdded: (unit: Unit) => void;
 }) {
+  const { t } = useI18n();
   const [userId, setUserId] = useState("");
   const [adding, setAdding] = useState(false);
   const available = users.filter((u) => !unitUserIds.includes(u.id));
@@ -46,9 +97,9 @@ function UnitMemberAdd({
       const result = await portalApi.addUnitMember(unitId, { user_id: Number(userId) });
       onAdded(result.unit as Unit);
       setUserId("");
-      toast.success("Üye eklendi");
+      toast.success(t("projects", "memberAdded"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Eklenemedi");
+      toast.error(error instanceof Error ? error.message : t("orgChart", "memberAddFailed"));
     } finally {
       setAdding(false);
     }
@@ -59,7 +110,7 @@ function UnitMemberAdd({
   return (
     <div className="flex gap-1">
       <Select className="h-8 text-xs" value={userId} onChange={(e) => setUserId(e.target.value)}>
-        <option value="">Kişi seç</option>
+        <option value="">{t("orgChart", "selectPerson")}</option>
         {available.map((u) => (
           <option key={u.id} value={u.id}>
             {u.first_name} {u.last_name}
@@ -67,7 +118,7 @@ function UnitMemberAdd({
         ))}
       </Select>
       <Button size="sm" variant="outline" className="h-8" disabled={adding || !userId} onClick={handleAdd}>
-        Ekle
+        {t("common", "add")}
       </Button>
     </div>
   );
@@ -113,11 +164,18 @@ function OrgUnitNode({
         {visible.length > 0 ? (
           <ul className="org-people">
             {visible.map((user) => (
-              <li key={user.id}>
-                <p className="text-sm font-medium leading-snug">{personName(user) || "—"}</p>
-                {user.title ? (
-                  <p className="text-xs leading-snug text-muted-foreground">{user.title}</p>
-                ) : null}
+              <li key={user.id} className="flex items-start gap-2">
+                <UserAvatar
+                  user={user}
+                  className="relative z-10 mt-0.5 h-7 w-7 shrink-0"
+                  fallbackClassName="text-[9px]"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium leading-snug">{personName(user) || "—"}</p>
+                  {user.title ? (
+                    <p className="text-xs leading-snug text-muted-foreground">{user.title}</p>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -177,11 +235,20 @@ export function OrgChartClient({
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
   const [saving, setSaving] = useState(false);
+  const photoCatalog = useMemo(() => usersById(users), [users]);
+  const unitsWithPhotos = useMemo(
+    () =>
+      units.map((unit) => ({
+        ...unit,
+        users: (unit.users || []).map((user) => withPhotoUrl(user, photoCatalog) || user),
+      })),
+    [units, photoCatalog],
+  );
 
-  const rootUnit = units.find((u) => !u.parent_id);
-  const chartRoots = units.filter((unit) => {
+  const rootUnit = unitsWithPhotos.find((u) => !u.parent_id);
+  const chartRoots = unitsWithPhotos.filter((unit) => {
     if (unit.parent_id == null || unit.parent_id === 0) return true;
-    return !units.some((parent) => Number(parent.id) === Number(unit.parent_id));
+    return !unitsWithPhotos.some((parent) => Number(parent.id) === Number(unit.parent_id));
   });
 
   const zoomBy = (delta: number) => {
@@ -200,15 +267,46 @@ export function OrgChartClient({
     setScale(Math.min(1, Math.max(0.4, Math.round(next * 100) / 100)));
   };
 
-  const locationGroups = useMemo(() => {
+  const activeProjects = useMemo(
+    () =>
+      projects.filter((project) =>
+        ["draft", "ongoing", "completed-supervision"].includes(canonicalProjectStatus(project.status))
+      ),
+    [projects]
+  );
+
+  const memberRoleLabel = (role?: string | null) =>
+    isProjectManager(role) ? t("fields", "manager") : t("fields", "member");
+
+  const locationPeopleGroups = useMemo(() => {
     const map = new Map<string, User[]>();
     for (const user of users) {
-      const loc = user.location || "Belirsiz";
+      const loc = (user.location || "").trim() || "Belirsiz";
       if (!map.has(loc)) map.set(loc, []);
       map.get(loc)!.push(user);
     }
-    return map;
+    return Array.from(map.entries())
+      .map(([location, items]) => [
+        location,
+        [...items].sort((a, b) => personName(a).localeCompare(personName(b), "tr")),
+      ] as const)
+      .sort(([a], [b]) => a.localeCompare(b, "tr"));
   }, [users]);
+
+  const projectLocationGroups = useMemo(() => {
+    const map = new Map<string, Project[]>();
+    for (const project of activeProjects) {
+      const loc = (project.location || "").trim() || "Belirsiz";
+      if (!map.has(loc)) map.set(loc, []);
+      map.get(loc)!.push(project);
+    }
+    return Array.from(map.entries())
+      .map(([location, items]) => [
+        location,
+        [...items].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+      ] as const)
+      .sort(([a], [b]) => a.localeCompare(b, "tr"));
+  }, [activeProjects]);
 
   const openCreate = () => {
     setEditing(null);
@@ -237,16 +335,16 @@ export function OrgChartClient({
         const result = await portalApi.updateUnit({ ...payload, id: editing.id });
         const saved = result.unit as Unit;
         setUnits((prev) => prev.map((u) => (u.id === editing.id ? { ...u, ...saved } : u)));
-        toast.success("Birim güncellendi");
+        toast.success(t("orgChart", "unitUpdated"));
       } else {
         const result = await portalApi.createUnit(payload);
         const saved = result.unit as Unit;
         setUnits((prev) => [...prev, { ...saved, users: [] }]);
-        toast.success("Birim oluşturuldu");
+        toast.success(t("orgChart", "unitCreated"));
       }
       setDialogOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kaydedilemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -257,9 +355,9 @@ export function OrgChartClient({
     try {
       await portalApi.deleteUnit(unit.id);
       setUnits((prev) => prev.filter((u) => u.id !== unit.id));
-      toast.success("Birim silindi");
+      toast.success(t("orgChart", "unitDeleted"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Silinemedi");
+      toast.error(error instanceof Error ? error.message : t("common", "deleteFailed"));
     }
   };
 
@@ -275,11 +373,12 @@ export function OrgChartClient({
       </PageHeader>
 
       <Tabs defaultValue="administrative">
-        <TabsList>
+        <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="administrative">{t("orgChart", "administrative")}</TabsTrigger>
           <TabsTrigger value="project">{t("orgChart", "project")}</TabsTrigger>
           <TabsTrigger value="location">{t("orgChart", "location")}</TabsTrigger>
-          {canManageUnits ? <TabsTrigger value="manage">Birim Yönetimi</TabsTrigger> : null}
+          <TabsTrigger value="projectLocation">{t("orgChart", "projectLocation")}</TabsTrigger>
+          {canManageUnits ? <TabsTrigger value="manage">{t("orgChart", "manageUnits")}</TabsTrigger> : null}
         </TabsList>
 
         <TabsContent value="administrative" className="mt-6">
@@ -304,75 +403,83 @@ export function OrgChartClient({
                 <div ref={treeRef} className="inline-block min-w-full px-8 py-10" style={{ zoom: scale }}>
                   <div className="org-chart">
                     {chartRoots.map((unit) => (
-                      <OrgUnitNode key={unit.id} unit={unit} units={units} />
+                      <OrgUnitNode key={unit.id} unit={unit} units={unitsWithPhotos} />
                     ))}
                   </div>
                 </div>
               </div>
             </div>
           ) : (
-            <p className="text-muted-foreground">Henüz birim tanımlanmamış.</p>
+            <p className="text-muted-foreground">{t("orgChart", "noUnits")}</p>
           )}
         </TabsContent>
 
         <TabsContent value="project" className="mt-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {projects
-              .filter((p) =>
-                ["draft", "ongoing", "completed-supervision"].includes(canonicalProjectStatus(p.status))
-              )
-              .map((project) => (
-                <Card key={project.id}>
-                  <CardHeader>
-                    <CardTitle className="text-base">{project.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex flex-wrap gap-2">
-                      {project.members.filter((m) => m.user).map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-center gap-2 rounded-md border px-2 py-1"
-                        >
-                          <Avatar className="h-6 w-6">
-                            <AvatarFallback className="text-[8px]">
-                              {getInitials(m.user?.first_name, m.user?.last_name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="text-xs font-medium">
-                              {m.user?.first_name} {m.user?.last_name}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground">{m.role}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+            {activeProjects.map((project) => (
+              <Card key={project.id}>
+                <CardHeader>
+                  <CardTitle className="text-base">{projectDisplayName(project)}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ProjectMemberChips
+                    members={project.members || []}
+                    users={users}
+                    roleLabel={memberRoleLabel}
+                  />
+
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </TabsContent>
 
         <TabsContent value="location" className="mt-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from(locationGroups.entries()).map(([location, locUsers]) => (
+            {locationPeopleGroups.map(([location, locUsers]) => (
               <Card key={location}>
                 <CardHeader>
                   <CardTitle className="text-base">{location}</CardTitle>
-                  <p className="text-sm text-muted-foreground">{locUsers.length} personel</p>
+                  <p className="text-sm text-muted-foreground">
+                    {locUsers.length} {t("orgChart", "people")}
+                  </p>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  {locUsers.map((u) => (
-                    <div key={u.id} className="flex items-center gap-2 text-sm">
-                      <Avatar className="h-6 w-6">
-                        <AvatarFallback className="text-[8px]">
-                          {getInitials(u.first_name, u.last_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span>
-                        {u.first_name} {u.last_name}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{u.title}</span>
+                  {locUsers.map((user) => (
+                    <div key={user.id} className="flex items-center gap-2 text-sm">
+                      <UserAvatar user={user} className="h-6 w-6" fallbackClassName="text-[8px]" />
+                      <span className="font-medium">{personName(user) || "—"}</span>
+                      {user.title ? (
+                        <span className="text-xs text-muted-foreground">{user.title}</span>
+                      ) : null}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="projectLocation" className="mt-6">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {projectLocationGroups.map(([location, locationProjects]) => (
+              <Card key={location}>
+                <CardHeader>
+                  <CardTitle className="text-base">{location}</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {locationProjects.length} {t("nav", "projects")}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {locationProjects.map((project) => (
+                    <div key={project.id} className="space-y-2">
+                      <p className="text-sm font-medium">{projectDisplayName(project)}</p>
+                      <ProjectMemberChips
+                    members={project.members || []}
+                    users={users}
+                    roleLabel={memberRoleLabel}
+                  />
+
                     </div>
                   ))}
                 </CardContent>
@@ -388,17 +495,17 @@ export function OrgChartClient({
               <thead className="border-b bg-muted/50">
                 <tr>
                   <th className="px-4 py-3 text-left">Birim</th>
-                  <th className="px-4 py-3 text-left">Üst Birim</th>
-                  <th className="px-4 py-3 text-left">Kişiler</th>
-                  <th className="px-4 py-3 text-right">İşlem</th>
+                  <th className="px-4 py-3 text-left">{t("fields", "parentUnit")}</th>
+                  <th className="px-4 py-3 text-left">{t("orgChart", "peopleCol")}</th>
+                  <th className="px-4 py-3 text-right">{t("common", "actions")}</th>
                 </tr>
               </thead>
               <tbody>
-                {units.map((unit) => (
+                {unitsWithPhotos.map((unit) => (
                   <tr key={unit.id} className="border-b">
                     <td className="px-4 py-3 font-medium">{unit.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {units.find((u) => u.id === unit.parent_id)?.name || "—"}
+                      {unitsWithPhotos.find((u) => u.id === unit.parent_id)?.name || "—"}
                     </td>
                     <td className="px-4 py-3">
                       <div className="space-y-2">
@@ -406,8 +513,9 @@ export function OrgChartClient({
                           {unit.users.map((u) => (
                             <span
                               key={u.id}
-                              className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs"
+                              className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs"
                             >
+                              <UserAvatar user={u} className="h-5 w-5" fallbackClassName="text-[8px]" />
                               {u.first_name} {u.last_name}
                               <button
                                 type="button"
@@ -422,9 +530,9 @@ export function OrgChartClient({
                                           : un
                                       )
                                     );
-                                    toast.success("Üye çıkarıldı");
+                                    toast.success(t("projects", "memberRemoved"));
                                   } catch (error) {
-                                    toast.error(error instanceof Error ? error.message : "Çıkarılamadı");
+                                    toast.error(error instanceof Error ? error.message : t("orgChart", "memberRemoveFailed"));
                                   }
                                 }}
                               >
@@ -467,7 +575,7 @@ export function OrgChartClient({
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? "Birimi Düzenle" : "Yeni Birim"}</DialogTitle>
+            <DialogTitle>{editing ? t("orgChart", "editUnit") : t("orgChart", "newUnit")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-2">
@@ -477,7 +585,7 @@ export function OrgChartClient({
             <div className="space-y-2">
               <Label>{t("fields", "parentUnit")}</Label>
               <Select value={parentId} onChange={(e) => setParentId(e.target.value)}>
-                <option value="">Kök birim</option>
+                <option value="">{t("orgChart", "rootUnit")}</option>
                 {units
                   .filter((u) => !editing || u.id !== editing.id)
                   .map((u) => (
@@ -489,10 +597,10 @@ export function OrgChartClient({
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                İptal
+                {t("common", "cancel")}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Kaydediliyor..." : "Kaydet"}
+                {saving ? t("common", "saving") : t("common", "save")}
               </Button>
             </DialogFooter>
           </form>

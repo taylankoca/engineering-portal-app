@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/context";
+
 import { useState } from "react";
 import { CommunicationFormDialog } from "@/components/correspondence/communication-form-dialog";
 import { CommunicationList } from "@/components/correspondence/communication-list";
@@ -15,6 +17,7 @@ export function ProjectCorrespondenceTab({
   communications: Communication[];
   projects: Project[];
 }) {
+  const { t } = useI18n();
   const [communications, setCommunications] = useState(initialCommunications);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Communication | null>(null);
@@ -34,7 +37,9 @@ export function ProjectCorrespondenceTab({
         communications={communications}
         showProjectLink={false}
         showFilters={false}
-        emptyMessage="Bu projede yazışma bulunmuyor."
+        exportFilename={`yazismalar-proje-${projectId}.xls`}
+        emptyMessage={t("correspondence", "emptyProject")}
+        onUpdated={handleSaved}
         onEdit={
           canEditCorrespondence
             ? (c) => {

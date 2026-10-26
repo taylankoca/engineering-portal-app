@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,6 +19,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProjectCardBanner } from "@/components/projects/project-card-banner";
+import { ProjectProgressBars } from "@/components/projects/project-progress-bars";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import {
   canonicalProjectStatus,
@@ -27,23 +27,28 @@ import {
   PROJECT_STATUS_FILTERS,
   projectStatusLabelKey,
 } from "@/lib/project-status";
-import { cn, getInitials } from "@/lib/utils";
+import { projectDisplayName } from "@/lib/project-label";
+import { cn } from "@/lib/utils";
+import { membersWithPhotos, usersById } from "@/lib/user-photos";
 import { useI18n } from "@/i18n/context";
-import type { Project } from "@/types";
+import type { Project, User } from "@/types";
 
 type ViewMode = "grid" | "list";
 type SortKey = "name" | "alter_no" | "client" | "location";
 
 export function ProjectsClient({
   projects: initialProjects,
+  users = [],
   loadError = null,
 }: {
   projects: Project[];
+  users?: User[];
   loadError?: string | null;
 }) {
   const router = useRouter();
   const { t } = useI18n();
   const [projects, setProjects] = useState(initialProjects);
+  const photoCatalog = useMemo(() => usersById(users), [users]);
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("grid");
   const [sortBy, setSortBy] = useState<SortKey>("name");
@@ -75,6 +80,11 @@ export function ProjectsClient({
   const isDefaultFilter =
     statusFilter.length === DEFAULT_PROJECT_STATUS_FILTER.length &&
     DEFAULT_PROJECT_STATUS_FILTER.every((status) => statusFilter.includes(status));
+
+  const showProgressColumns = useMemo(
+    () => projects.some((project) => Boolean(project.can_view_progress)),
+    [projects]
+  );
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -109,7 +119,7 @@ export function ProjectsClient({
   };
 
   const handleDelete = async (project: Project) => {
-    const confirmed = window.confirm(`"${project.name}" projesini silmek istediğinize emin misiniz?`);
+    const confirmed = window.confirm(`"${projectDisplayName(project)}" projesini silmek istediğinize emin misiniz?`);
     if (!confirmed) return;
     try {
       const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
@@ -128,7 +138,8 @@ export function ProjectsClient({
 
       {loadError ? (
         <p className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          Projeler yüklenemedi: {loadError}
+          {t("projects", "loadFailed")}
+          {loadError && loadError !== "PROJECTS_LOAD_FAILED" ? `: ${loadError}` : ""}
         </p>
       ) : null}
 
@@ -231,7 +242,7 @@ export function ProjectsClient({
                 <div className="flex items-start justify-between gap-2">
                   <Link href={`/projects/${project.id}`} className="flex-1">
                     <h3 className="line-clamp-2 text-lg font-semibold text-primary-foreground transition-colors hover:underline">
-                      {project.name}
+                      {projectDisplayName(project)}
                     </h3>
                   </Link>
                   <DropdownMenu>
@@ -260,17 +271,17 @@ export function ProjectsClient({
                 <div className="mt-3 flex justify-end">
                   <TooltipProvider>
                     <div className="flex -space-x-2">
-                      {project.members
+                      {membersWithPhotos(project.members, photoCatalog)
                         .filter((m) => m.user)
                         .slice(0, 4)
                         .map((m) => (
                         <Tooltip key={m.id}>
                           <TooltipTrigger asChild>
-                            <Avatar className="h-7 w-7 border-2 border-primary/80">
-                              <AvatarFallback className="bg-white/20 text-[10px] text-primary-foreground">
-                                {getInitials(m.user?.first_name, m.user?.last_name)}
-                              </AvatarFallback>
-                            </Avatar>
+                            <UserAvatar
+                              user={m.user}
+                              className="h-7 w-7 border-2 border-primary/80"
+                              fallbackClassName="bg-white/20 text-[10px] text-primary-foreground"
+                            />
                           </TooltipTrigger>
                           <TooltipContent>
                             {m.user?.first_name} {m.user?.last_name}
@@ -281,19 +292,19 @@ export function ProjectsClient({
                   </TooltipProvider>
                 </div>
               </ProjectCardBanner>
-              <Link href={`/projects/${project.id}`} className="space-y-2 p-4">
-                <ProjectStatusBadge status={project.status} />
-                {project.alter_no && (
-                  <Badge variant="info" className="text-[10px]">
-                    {t("projects", "alterNo")}: {project.alter_no}
-                  </Badge>
-                )}
-                {project.client && (
-                  <p className="text-xs text-muted-foreground">{project.client}</p>
-                )}
-                {project.location && (
-                  <p className="text-xs italic text-muted-foreground">{project.location}</p>
-                )}
+              <Link href={`/projects/${project.id}`} className="flex flex-1 flex-col space-y-3 p-4">
+                <div className="space-y-2">
+                  <ProjectStatusBadge status={project.status} />
+                  {project.client && (
+                    <p className="text-xs text-muted-foreground">{project.client}</p>
+                  )}
+                  {project.location && (
+                    <p className="text-xs italic text-muted-foreground">{project.location}</p>
+                  )}
+                </div>
+                {project.can_view_progress ? (
+                  <ProjectProgressBars project={project} compact className="mt-auto" />
+                ) : null}
               </Link>
             </div>
           ))}
@@ -307,6 +318,12 @@ export function ProjectsClient({
                 <th className="px-4 py-3 font-medium">{t("projects", "alterNo")}</th>
                 <th className="px-4 py-3 font-medium">{t("projects", "client")}</th>
                 <th className="px-4 py-3 font-medium">{t("projects", "location")}</th>
+                {showProgressColumns ? (
+                  <>
+                    <th className="min-w-[12rem] px-4 py-3 font-medium">{t("projects", "physicalProgress")}</th>
+                    <th className="min-w-[10rem] px-4 py-3 font-medium">{t("projects", "financialProgress")}</th>
+                  </>
+                ) : null}
                 <th className="px-4 py-3 font-medium">{t("projects", "status")}</th>
               </tr>
             </thead>
@@ -317,10 +334,28 @@ export function ProjectsClient({
                   className="cursor-pointer border-b transition-colors hover:bg-muted/30"
                   onClick={() => router.push(`/projects/${project.id}`)}
                 >
-                  <td className="px-4 py-3 font-medium text-primary">{project.name}</td>
+                  <td className="px-4 py-3 font-medium text-primary">{projectDisplayName(project)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{project.alter_no || "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{project.client || "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{project.location || "—"}</td>
+                  {showProgressColumns ? (
+                    <>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        {project.can_view_progress ? (
+                          <ProjectProgressBars project={project} compact show="physical" />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        {project.can_view_progress ? (
+                          <ProjectProgressBars project={project} compact show="financial" />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </>
+                  ) : null}
                   <td className="px-4 py-3">
                     <ProjectStatusBadge status={project.status} />
                   </td>

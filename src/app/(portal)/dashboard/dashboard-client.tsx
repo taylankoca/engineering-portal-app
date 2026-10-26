@@ -78,7 +78,7 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
         start_at: composeTaskMoment(startDate, startTime),
         deadline_at: composeTaskMoment(endDate, endTime),
       });
-      toast.success("Yönetim görevi oluşturuldu");
+      toast.success(t("dashboard", "mgmtTaskCreated"));
       setTaskName("");
       setAssigneeId("");
       setStartDate("");
@@ -87,7 +87,7 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
       setEndTime("");
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Görev oluşturulamadı");
+      toast.error(error instanceof Error ? error.message : t("dashboard", "mgmtTaskFailed"));
     } finally {
       setSavingTask(false);
     }
@@ -123,12 +123,12 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Bugün</CardTitle>
+            <CardTitle className="text-base">{t("dashboard", "today")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
-            <p>Seyahat: {widgets.today.travel_count} plan</p>
-            <p>Toplantı: {widgets.today.meeting_count}</p>
-            <p>Doğum günü: {widgets.today.birthdays.length} kişi</p>
+            <p>{t("dashboard", "todayTravel", { count: widgets.today.travel_count })}</p>
+            <p>{t("dashboard", "todayMeeting", { count: widgets.today.meeting_count })}</p>
+            <p>{t("dashboard", "todayBirthday", { count: widgets.today.birthdays.length })}</p>
             {widgets.today.birthdays.map((person) => (
               <p key={person.id} className="text-muted-foreground">
                 {person.first_name} {person.last_name}
@@ -138,20 +138,20 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">İş Programı</CardTitle>
+            <CardTitle className="text-base">{t("dashboard", "workProgram")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
-            <p>Geciken görevler: {widgets.work_program.overdue_count}</p>
-            <p>Aktif görev listeleri: {widgets.work_program.active_tasklists}</p>
+            <p>{t("dashboard", "overdueTasks", { count: widgets.work_program.overdue_count })}</p>
+            <p>{t("dashboard", "activeTasklists", { count: widgets.work_program.active_tasklists })}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Yaklaşan Görevler</CardTitle>
+            <CardTitle className="text-base">{t("dashboard", "upcomingTasks")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {widgets.upcoming_tasks.length === 0 && (
-              <p className="text-muted-foreground">Yaklaşan görev yok.</p>
+              <p className="text-muted-foreground">{t("dashboard", "noUpcomingTasks")}</p>
             )}
             {widgets.upcoming_tasks.map((task) => (
               <p key={task.id}>
@@ -182,7 +182,7 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
         {widgets.is_management && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Yönetimden Görev Ekle</CardTitle>
+              <CardTitle className="text-base">{t("dashboard", "addManagementTask")}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={createManagementTask} className="space-y-3">
@@ -193,7 +193,7 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
                 <div className="space-y-1">
                   <Label>{t("fields", "assignee")}</Label>
                   <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} required>
-                    <option value="">Seçiniz</option>
+                    <option value="">{t("common", "select")}</option>
                     {users.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.first_name} {u.last_name}
@@ -226,14 +226,14 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
       {widgets.is_management && widgets.management_tasks.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Yönetimden Verilen Görevler</CardTitle>
+            <CardTitle className="text-base">{t("dashboard", "managementTasks")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             {widgets.management_tasks.slice(0, 12).map((task) => (
               <p key={task.id}>
                 {task.title}
                 {task.user ? ` → ${task.user.first_name} ${task.user.last_name}` : ""}
-                {` · Başlangıç: ${formatTaskWhen(task.start_at) || "—"} · Bitiş: ${formatTaskWhen(task.deadline_at) || "—"}`}
+                {` · Başlangıç: ${formatTaskWhen(task.start_at) || "—"} · ${t("dashboard", "endPrefix")}: ${formatTaskWhen(task.deadline_at) || "—"}`}
               </p>
             ))}
           </CardContent>

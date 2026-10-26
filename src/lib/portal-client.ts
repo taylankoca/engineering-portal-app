@@ -3,7 +3,7 @@
 async function parseJson<T>(res: Response): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & { message?: string };
   if (!res.ok) {
-    throw new Error(data.message || res.statusText || "İstek başarısız");
+    throw new Error(data.message || res.statusText || "Request failed");
   }
   return data;
 }
@@ -207,8 +207,17 @@ export const portalApi = {
     return openDownloadTicket(body);
   },
 
+  viewFile: (id: number, version: number | undefined, preview: Window) => {
+    const body: Record<string, unknown> = { resource: "file", id };
+    if (version != null) body.version = version;
+    return openPreviewTicket(body, preview);
+  },
+
   downloadSubcontractorContract: (id: number) =>
     openDownloadTicket({ resource: "subcontractor_contract", id }),
+
+  viewSubcontractorContract: (id: number, preview: Window) =>
+    openPreviewTicket({ resource: "subcontractor_contract", id }, preview),
 
   createWorkPlanItem: (projectId: number, body: Record<string, unknown>) =>
     portalProxy<{ item: unknown }>(`projects/${projectId}/work-plan`, {
@@ -233,6 +242,30 @@ export const portalApi = {
         body: JSON.stringify({ id: itemId }),
       }
     ),
+
+  createWorkPlanEntry: (projectId: number, itemId: number, body: Record<string, unknown>) =>
+    portalProxy<{ item: unknown }>(`projects/${projectId}/work-plan/${itemId}/entries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  updateWorkPlanEntry: (
+    projectId: number,
+    itemId: number,
+    entryId: number,
+    body: Record<string, unknown>
+  ) =>
+    portalProxy<{ item: unknown }>(`projects/${projectId}/work-plan/${itemId}/entries/${entryId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  deleteWorkPlanEntry: (projectId: number, itemId: number, entryId: number) =>
+    portalProxy<{ item: unknown }>(`projects/${projectId}/work-plan/${itemId}/entries/${entryId}`, {
+      method: "DELETE",
+    }),
 
   createUnit: (body: Record<string, unknown>) =>
     portalProxy<{ unit: unknown }>("units", {
@@ -279,6 +312,9 @@ export const portalApi = {
 
   downloadSubmissionPdf: (id: number) =>
     openDownloadTicket({ resource: "form_pdf", id }),
+
+  viewSubmissionPdf: (id: number, preview: Window) =>
+    openPreviewTicket({ resource: "form_pdf", id }, preview),
 
   exportSubmissions: () => openDownloadTicket({ resource: "form_export" }),
 
@@ -376,6 +412,67 @@ export const portalApi = {
   removeProjectMember: (projectId: number, memberId: number) =>
     portalProxy<{ message?: string }>(
       `projects/${projectId}/members/${memberId}`,
+      { method: "DELETE" }
+    ),
+
+  listProjectSites: (projectId: number) =>
+    portalProxy<{ sites: unknown[] }>(`projects/${projectId}/sites`),
+
+  addProjectSite: (
+    projectId: number,
+    body: { name: string; address?: string; location?: string; slug?: string }
+  ) =>
+    portalProxy<{ site: unknown }>(`projects/${projectId}/sites`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  updateProjectSite: (
+    projectId: number,
+    siteId: number,
+    body: { name?: string; address?: string | null; location?: string | null; slug?: string }
+  ) =>
+    portalProxy<{ site: unknown }>(`projects/${projectId}/sites/${siteId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  removeProjectSite: (projectId: number, siteId: number) =>
+    portalProxy<{ message?: string }>(`projects/${projectId}/sites/${siteId}`, {
+      method: "DELETE",
+    }),
+
+  addProjectSiteMember: (
+    projectId: number,
+    siteId: number,
+    body: { user_id: number; role: string }
+  ) =>
+    portalProxy<{ member: unknown }>(`projects/${projectId}/sites/${siteId}/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  updateProjectSiteMember: (
+    projectId: number,
+    siteId: number,
+    memberId: number,
+    body: { role: string }
+  ) =>
+    portalProxy<{ member: unknown }>(
+      `projects/${projectId}/sites/${siteId}/members/${memberId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    ),
+
+  removeProjectSiteMember: (projectId: number, siteId: number, memberId: number) =>
+    portalProxy<{ message?: string }>(
+      `projects/${projectId}/sites/${siteId}/members/${memberId}`,
       { method: "DELETE" }
     ),
 
@@ -503,13 +600,67 @@ export const portalApi = {
       method: "PATCH",
     }),
 
+  markAllNotificationsRead: () =>
+    portalProxy<{ updated: number }>("settings/notifications/read-all", {
+      method: "POST",
+    }),
+
   getNotifications: () =>
     portalProxy<{ notifications: unknown[] }>("settings/notifications"),
+
+  getReleases: () =>
+    portalProxy<{
+      releases: {
+        id?: number | null;
+        code: string;
+        released_on: string | null;
+        title: { tr?: string | null; en?: string | null; ru?: string | null; ur?: string | null };
+        body: { tr?: string | null; en?: string | null; ru?: string | null; ur?: string | null };
+        suggested_by: { id: number; name: string } | null;
+      }[];
+    }>("settings/releases"),
+
+  getRuntime: () =>
+    portalProxy<{
+      plugins: { code: string; version: string | null; commit: string | null }[];
+      theme: { code: string; version: string | null; commit: string | null } | null;
+    }>("settings/runtime"),
+
+  getMemberships: () =>
+    portalProxy<{ groups: { id: number; name: string }[]; units: { id: number; name: string; role?: string | null }[] }>(
+      "settings/memberships"
+    ),
 
   search: (params: { q: string; types?: string }) => {
     const query = new URLSearchParams();
     query.set("q", params.q);
     if (params.types) query.set("types", params.types);
-    return portalProxy<{ results: unknown }>(`system/search?${query.toString()}`);
+    return portalProxy<{
+      items?: import("@/types").SearchHit[];
+      results?: import("@/types").SearchResults;
+      query?: string;
+    }>(`system/search?${query.toString()}`);
+  },
+
+  getRequestLogs: (params: {
+    page?: number;
+    limit?: number;
+    user_id?: number | string;
+    method?: string;
+    path?: string;
+    q?: string;
+    date_from?: string;
+    date_to?: string;
+    group_by?: string;
+  } = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      query.set(key, String(value));
+    });
+    const qs = query.toString();
+    return portalProxy<import("@/types").ApiRequestLogsResult>(
+      `system/request-logs${qs ? `?${qs}` : ""}`
+    );
   },
 };

@@ -8,12 +8,23 @@ export default async function PortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
-  if (!user.onboarded) redirect("/onboarding");
+  const cookieUser = await getSessionUser();
+  if (!cookieUser) redirect("/login");
+  if (!cookieUser.onboarded) redirect("/onboarding");
 
   const token = await getAuthToken();
-  const access = await dataService.getPortalAccess(token);
+  const [access, sessionUser] = await Promise.all([
+    dataService.getPortalAccess(token),
+    dataService.getAuthSession(token),
+  ]);
+
+  const user = sessionUser
+    ? {
+        ...cookieUser,
+        ...sessionUser,
+        photo_url: sessionUser.photo_url || cookieUser.photo_url || null,
+      }
+    : cookieUser;
 
   return (
     <PortalShell
@@ -21,6 +32,8 @@ export default async function PortalLayout({
       canViewVehicles={access.vehicles}
       canEditCorrespondence={access.correspondence}
       canEditRecords={access.records}
+      canManageSubcontractors={access.subcontractors}
+      canViewRequestLogs={access.request_logs}
     >
       {children}
     </PortalShell>

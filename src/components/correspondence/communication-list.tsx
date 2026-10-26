@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDownLeft,
@@ -11,19 +11,29 @@ import {
   Eye,
   Paperclip,
   Pencil,
+  Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/shared/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { formatDate } from "@/lib/utils";
+import { downloadExcel } from "@/lib/excel";
 import { resolveCommunicationFiles } from "@/lib/communication-files";
+import {
+  localizedTagLabel,
+  resolveAvailableTags,
+  tagChipStyle,
+  type CommunicationTag as CatalogTag,
+} from "@/lib/communication-tags";
+import { mapApiCommunication, type ApiCommunicationRaw } from "@/lib/api-mappers";
+import { projectDisplayName } from "@/lib/project-label";
 import { portalApi } from "@/lib/portal-client";
 import { useI18n } from "@/i18n/context";
-import type { Communication } from "@/types";
+import type { Communication, CommunicationTag } from "@/types";
 
 type DirectionFilter = "all" | "incoming" | "outgoing";
 type DateField = "date" | "document";
@@ -48,7 +58,11 @@ interface CommunicationListProps {
   showProjectLink?: boolean;
   showFilters?: boolean;
   emptyMessage?: string;
+  initialOpenId?: number | null;
+  availableTags?: CommunicationTag[];
+  exportFilename?: string;
   onEdit?: (communication: Communication) => void;
+  onUpdated?: (communication: Communication) => void;
 }
 
 function FileFormatBadge({ extension }: { extension: string }) {
@@ -60,18 +74,140 @@ function FileFormatBadge({ extension }: { extension: string }) {
   );
 }
 
+function TagChip({
+  tag,
+  label,
+}: {
+  tag: CommunicationTag | CatalogTag;
+  label?: string;
+}) {
+  return (
+    <span
+      className="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium"
+      style={tagChipStyle(tag.color)}
+    >
+      {label || tag.label}
+    </span>
+  );
+}
+
+function CommunicationTagPicker({
+  communication,
+  availableTags,
+  onUpdated,
+}: {
+  communication: Communication;
+  availableTags: CommunicationTag[];
+  onUpdated?: (communication: Communication) => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const selected = new Set((communication.tags || []).map((tag) => tag.key));
+
+  const toggleTag = async (key: string) => {
+    const next = new Set(selected);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setSaving(true);
+    try {
+      const result = await portalApi.updateCommunication(communication.id, {
+        tags: Array.from(next),
+      });
+      const updated = mapApiCommunication(result.communication as ApiCommunicationRaw);
+      onUpdated?.(updated);
+      toast.success(t("correspondence", "tagsUpdated"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("correspondence", "tagsFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!communication.can_tag) {
+    if (!(communication.tags || []).length) return null;
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {(communication.tags || []).map((tag) => (
+          <TagChip key={tag.key} tag={tag} label={localizedTagLabel(tag, t)} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(communication.tags || []).map((tag) => (
+          <TagChip key={tag.key} tag={tag} label={localizedTagLabel(tag, t)} />
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          disabled={saving}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Tag className="mr-1 h-3.5 w-3.5" />
+          {t("correspondence", "editTags")}
+        </Button>
+      </div>
+      {open ? (
+        <div className="absolute z-20 mt-2 w-64 rounded-md border bg-background p-2 shadow-md">
+          <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">
+            {t("correspondence", "tags")}
+          </p>
+          <div className="max-h-64 space-y-1 overflow-y-auto">
+            {availableTags.map((tag) => {
+              const checked = selected.has(tag.key);
+              return (
+                <button
+                  key={tag.key}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => toggleTag(tag.key)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                >
+                  <span
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]"
+                    style={{
+                      borderColor: tag.color,
+                      backgroundColor: checked ? tag.color : "transparent",
+                      color: checked ? "#fff" : tag.color,
+                    }}
+                  >
+                    {checked ? "✓" : ""}
+                  </span>
+                  <TagChip tag={tag} label={localizedTagLabel(tag, t)} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function CommunicationCard({
   communication,
   showProjectLink,
   expanded,
+  highlighted,
+  availableTags,
   onToggle,
   onEdit,
+  onUpdated,
 }: {
   communication: Communication;
   showProjectLink: boolean;
   expanded: boolean;
+  highlighted?: boolean;
+  availableTags: CommunicationTag[];
   onToggle: () => void;
   onEdit?: (communication: Communication) => void;
+  onUpdated?: (communication: Communication) => void;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<"download" | "view" | null>(null);
@@ -108,7 +244,14 @@ function CommunicationCard({
   };
 
   return (
-    <div className="rounded-lg border bg-card p-4 transition-shadow hover:shadow-sm">
+    <div
+      id={`communication-${c.id}`}
+      className={
+        highlighted
+          ? "rounded-lg border border-primary/40 bg-primary/5 p-4 shadow-sm ring-2 ring-primary/20"
+          : "rounded-lg border bg-card p-4 transition-shadow hover:shadow-sm"
+      }
+    >
       <div className="flex items-start gap-3">
         <button
           type="button"
@@ -135,6 +278,11 @@ function CommunicationCard({
             <div className="min-w-0 space-y-1">
               <p className="font-medium leading-snug">{c.subject}</p>
               <p className="text-sm text-muted-foreground">{c.institution}</p>
+              <CommunicationTagPicker
+                communication={c}
+                availableTags={availableTags}
+                onUpdated={onUpdated}
+              />
             </div>
             <Badge variant={c.direction === "incoming" ? "info" : "secondary"} className="shrink-0">
               {t("correspondence", c.direction)}
@@ -191,7 +339,7 @@ function CommunicationCard({
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               {showProjectLink && c.project && (
                 <Link href={`/projects/${c.project.id}`} className="font-medium hover:text-primary">
-                  {c.project.name}
+                  {projectDisplayName(c.project)}
                 </Link>
               )}
               {attachments.length > 0 && (
@@ -273,33 +421,59 @@ export function CommunicationList({
   showProjectLink = true,
   showFilters = true,
   emptyMessage,
+  initialOpenId = null,
+  availableTags: availableTagsProp,
+  exportFilename = "yazismalar.xls",
   onEdit,
+  onUpdated,
 }: CommunicationListProps) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [direction, setDirection] = useState<DirectionFilter>("all");
+  const [tagFilter, setTagFilter] = useState("");
   const [dateField, setDateField] = useState<DateField>("date");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const [highlightId, setHighlightId] = useState<number | null>(initialOpenId);
+  const availableTags = useMemo(
+    () => resolveAvailableTags(availableTagsProp),
+    [availableTagsProp]
+  );
+
+  useEffect(() => {
+    if (!initialOpenId) return;
+    setExpandedIds((current) => new Set(current).add(initialOpenId));
+    setHighlightId(initialOpenId);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`communication-${initialOpenId}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [initialOpenId]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return communications.filter((c) => {
       const matchesDir = direction === "all" || c.direction === direction;
+      const matchesTag =
+        !tagFilter || (c.tags || []).some((tag) => tag.key === tagFilter);
       const matchesSearch =
         !q ||
         c.subject.toLowerCase().includes(q) ||
         c.institution.toLowerCase().includes(q) ||
         (c.reference_no || "").toLowerCase().includes(q) ||
-        (c.summary || "").toLowerCase().includes(q);
+        (c.summary || "").toLowerCase().includes(q) ||
+        (c.tags || []).some((tag) => localizedTagLabel(tag, t).toLowerCase().includes(q));
       const day = dayKey(dateField === "document" ? c.document_at : c.date);
       const matchesDate =
         (!dateFrom && !dateTo) ||
         (Boolean(day) && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo));
-      return matchesDir && matchesSearch && matchesDate;
+      return matchesDir && matchesTag && matchesSearch && matchesDate;
     });
-  }, [communications, search, direction, dateField, dateFrom, dateTo]);
+  }, [communications, search, direction, tagFilter, dateField, dateFrom, dateTo, t]);
 
   const toggleExpanded = (id: number) => {
     setExpandedIds((current) => {
@@ -308,6 +482,46 @@ export function CommunicationList({
       else next.add(id);
       return next;
     });
+  };
+
+  const exportExcel = () => {
+    const headers = [
+      t("fields", "direction"),
+      t("correspondence", "subject"),
+      t("correspondence", "institution"),
+      t("correspondence", "reference"),
+      t("correspondence", "date"),
+      t("correspondence", "documentDate"),
+      t("correspondence", "type"),
+      ...(showProjectLink ? [t("correspondence", "project")] : []),
+      t("correspondence", "tags"),
+      t("correspondence", "summary"),
+      t("fields", "letterFile"),
+      t("correspondence", "attachments"),
+    ];
+    const rows = filtered.map((c) => {
+      const { letter, attachments } = resolveCommunicationFiles(c);
+      const typeLabel = c.commtype
+        ? COMMTYPE_KEYS[c.commtype]
+          ? t("correspondence", COMMTYPE_KEYS[c.commtype])
+          : c.commtype
+        : "";
+      return [
+        t("correspondence", c.direction),
+        c.subject || "",
+        c.institution || "",
+        c.reference_no || "",
+        formatDate(c.date),
+        c.document_at ? formatDate(c.document_at) : "",
+        typeLabel,
+        ...(showProjectLink ? [projectDisplayName(c.project, "")] : []),
+        (c.tags || []).map((tag) => localizedTagLabel(tag, t)).join(", "),
+        c.summary || "",
+        letter?.filename || "",
+        attachments.map((file) => file.filename).join(", "),
+      ];
+    });
+    downloadExcel(exportFilename, headers, rows);
   };
 
   return (
@@ -331,6 +545,23 @@ export function CommunicationList({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        {showFilters ? (
+          <div className="space-y-1">
+            <Label className="text-xs">{t("correspondence", "filterByTag")}</Label>
+            <Select
+              className="h-9 w-48"
+              value={tagFilter}
+              onChange={(event) => setTagFilter(event.target.value)}
+            >
+              <option value="">{t("correspondence", "allTags")}</option>
+              {availableTags.map((tag) => (
+                <option key={tag.key} value={tag.key}>
+                  {localizedTagLabel(tag, t)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
         <div className="space-y-1">
           <Label className="text-xs">{t("correspondence", "dateField")}</Label>
           <Select
@@ -344,8 +575,7 @@ export function CommunicationList({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("correspondence", "dateFrom")}</Label>
-          <Input
-            type="date"
+          <DateInput
             className="h-9 w-40"
             value={dateFrom}
             max={dateTo || undefined}
@@ -354,8 +584,7 @@ export function CommunicationList({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("correspondence", "dateTo")}</Label>
-          <Input
-            type="date"
+          <DateInput
             className="h-9 w-40"
             value={dateTo}
             min={dateFrom || undefined}
@@ -375,6 +604,10 @@ export function CommunicationList({
             {t("correspondence", "clearDates")}
           </Button>
         )}
+        <Button type="button" variant="outline" size="sm" onClick={exportExcel} disabled={filtered.length === 0}>
+          <Download className="mr-1 h-4 w-4" />
+          {t("common", "exportExcel")}
+        </Button>
       </div>
 
       <div className="space-y-3">
@@ -384,8 +617,11 @@ export function CommunicationList({
             communication={c}
             showProjectLink={showProjectLink}
             expanded={expandedIds.has(c.id)}
+            highlighted={highlightId === c.id}
+            availableTags={availableTags}
             onToggle={() => toggleExpanded(c.id)}
             onEdit={onEdit}
+            onUpdated={onUpdated}
           />
         ))}
         {filtered.length === 0 && (

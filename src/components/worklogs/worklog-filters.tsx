@@ -1,6 +1,6 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/context";
@@ -43,16 +43,16 @@ export function WorklogFilters({
     <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
         <Label className="text-xs">{t("fields", "start")}</Label>
-        <Input type="date" value={from} onChange={(event) => onFrom(event.target.value)} />
+        <DateInput value={from} onChange={(event) => onFrom(event.target.value)} />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">{t("fields", "end")}</Label>
-        <Input type="date" value={to} onChange={(event) => onTo(event.target.value)} />
+        <DateInput value={to} onChange={(event) => onTo(event.target.value)} />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">{t("fields", "person")}</Label>
         <Select className="w-56" value={personId} onChange={(event) => onPerson(event.target.value)}>
-          <option value="">Tüm kişiler</option>
+          <option value="">{t("common", "allPeople")}</option>
           {people.map((person) => (
             <option key={person.id} value={person.id}>
               {person.name}

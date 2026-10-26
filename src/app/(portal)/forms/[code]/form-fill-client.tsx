@@ -9,6 +9,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput, todayDateValue } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,7 +27,7 @@ function autoFieldValues(user: User | null): Record<string, string> {
   const now = new Date();
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   return {
-    tarih: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    tarih: todayDateValue(now),
     saat: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
     personel_adi_soyadi: name,
     personel_gorevi: (user?.title || "").trim(),
@@ -145,8 +146,12 @@ function FieldInput({
     );
   }
 
+  if (field.type === "date") {
+    return <DateInput defaultValue={field.default || ""} {...common} />;
+  }
+
   const inputType =
-    field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "time" ? "time" : field.type === "email" ? "email" : "text";
+    field.type === "number" ? "number" : field.type === "time" ? "time" : field.type === "email" ? "email" : "text";
 
   return (
     <Input

@@ -1,13 +1,16 @@
 # Engineering Portal
 
-İnşaat ve mühendislik şirketlerine satılmak üzere hazırlanan kurumsal portal. Yayın adresleri:
+İnşaat ve mühendislik şirketlerine satılmak üzere hazırlanan kurumsal portalın demo uygulaması.
 
-- Uygulama: https://engineering-portal.livstag.com
+- Tanıtım: https://engineering-portal.livstag.com
+- Demo: https://engineering-portal-demo.livstag.com
 - API: https://engineering-portal-api.livstag.com
+
+Demo girişi: `demo@ornek.com` / `demo2026`
 
 ## Tech Stack
 
-- Next.js 15.3 (App Router)
+- Next.js 15.5 (App Router)
 - React 19 / TypeScript
 - Tailwind CSS v4
 - Shadcn UI (Radix tabanlı)
@@ -25,21 +28,15 @@ npm run dev
 
 Uygulama [http://localhost:3000](http://localhost:3000) adresinde çalışır.
 
-## Giriş
-
-Geliştirme modunda boş form ile giriş yapabilirsiniz — mock veriler otomatik yüklenir.
-
 ## Modüller
 
 - Dashboard
-- Projeler (grid/liste, detay, iş planı, ekip)
-- Kişiler (alfabetik indeks, arama)
+- Projeler (şantiyeler, iş planı, ekip, dosya)
+- Kişiler
 - Görevler
-- Formlar & Başvurularım
+- Formlar ve başvurular
 - Yazışmalar
-- Dosyalar (sürüm takibi)
-- Organizasyon Şeması (idari, proje, konum)
-- Onboarding sihirbazı
+- Takvim, araçlar, taşeronlar, envanter
 
 ## Mimari
 
@@ -53,5 +50,5 @@ Geliştirme modunda boş form ile giriş yapabilirsiniz — mock veriler otomati
 
 `.env.local` dosyasını `.env.local.example` üzerinden oluşturun:
 
-- `NEXT_PUBLIC_USE_MOCK=true` — Mock mod (varsayılan)
+- `NEXT_PUBLIC_USE_MOCK=false` — Canlı API
 - `NEXT_PUBLIC_API_URL` — Backend API adresi

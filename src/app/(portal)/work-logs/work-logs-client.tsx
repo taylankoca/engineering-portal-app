@@ -11,27 +11,20 @@ import {
   worklogInDateRange,
   type WorklogPersonOption,
 } from "@/components/worklogs/worklog-filters";
+import { useI18n } from "@/i18n/context";
 import { downloadExcel } from "@/lib/excel";
+import { projectDisplayName } from "@/lib/project-label";
 import { formatDate } from "@/lib/utils";
 import type { GlobalWorklog } from "@/types";
 
-const typeLabels: Record<string, string> = {
-  day: "Tam gün",
-  halfday: "Yarım gün",
-  hours: "Saat",
-};
+function worklogProjectLabel(log: GlobalWorklog): string {
+  if (log.project_name) return log.project_name;
+  return projectDisplayName(log.project);
+}
 
 function personName(log: GlobalWorklog): string {
   if (!log.user) return "";
   return `${log.user.first_name || ""} ${log.user.last_name || ""}`.trim();
-}
-
-function durationLabel(log: GlobalWorklog): string {
-  const type = (log.type || "").toLowerCase();
-  if (type === "day") return "Tam gün";
-  if (type === "halfday") return "Yarım gün";
-  if (log.hours == null) return "";
-  return String(log.hours);
 }
 
 function peopleFromLogs(logs: GlobalWorklog[]): WorklogPersonOption[] {
@@ -39,7 +32,7 @@ function peopleFromLogs(logs: GlobalWorklog[]): WorklogPersonOption[] {
   logs.forEach((log) => {
     const id = Number(log.user_id || 0);
     if (!id || map.has(id)) return;
-    map.set(id, personName(log) || `Kullanıcı #${id}`);
+    map.set(id, personName(log) || `#${id}`);
   });
   return Array.from(map.entries())
     .map(([id, name]) => ({ id, name }))
@@ -47,6 +40,20 @@ function peopleFromLogs(logs: GlobalWorklog[]): WorklogPersonOption[] {
 }
 
 export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
+  const { t } = useI18n();
+  const typeLabels = useMemo(
+    () => ({
+      day: t("fields", "fullDay"),
+      halfday: t("fields", "halfDay"),
+      hours: t("fields", "hours"),
+    }),
+    [t]
+  );
+  const typeLabel = (value?: string | null) => {
+    const key = (value || "").toLowerCase() as keyof typeof typeLabels;
+    return typeLabels[key] || value || "—";
+  };
+  const subtitle = t("workLogs", "visibleSubtitle");
   const [q, setQ] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -59,11 +66,13 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
       const matchesDate = worklogInDateRange(worklogDay(log.worked_at), dateFrom, dateTo);
       if (!matchesPerson || !matchesDate) return false;
       if (!needle) return true;
+      const typeKey = (log.type || "").toLowerCase() as keyof typeof typeLabels;
       const hay = [
         log.project_name,
         log.project?.name,
         log.description,
         log.type,
+        typeLabels[typeKey],
         log.user?.first_name,
         log.user?.last_name,
       ]
@@ -72,18 +81,25 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
         .toLowerCase();
       return hay.includes(needle);
     });
-  }, [logs, q, personId, dateFrom, dateTo]);
+  }, [logs, q, personId, dateFrom, dateTo, typeLabels]);
 
   const download = () => {
     downloadExcel(
       "calisma-kayitlari.xls",
-      ["Tarih", "Proje", "Kişi", "Tür", "Süre", "Açıklama"],
+      [
+        t("fields", "date"),
+        t("fields", "project"),
+        t("fields", "person"),
+        t("fields", "kind"),
+        t("fields", "hours"),
+        t("fields", "description"),
+      ],
       filtered.map((log) => [
         formatDate(log.worked_at),
-        log.project_name || log.project?.name || "",
+        worklogProjectLabel(log),
         personName(log),
-        typeLabels[(log.type || "").toLowerCase()] || log.type || "",
-        durationLabel(log),
+        typeLabel(log.type),
+        log.hours == null ? "" : String(log.hours),
         log.description || "",
       ]),
     );
@@ -91,7 +107,7 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Çalışma Kayıtları" subtitle="Görebildiğiniz çalışma kayıtları">
+      <PageHeader title={t("nav", "workLogs")} subtitle={subtitle}>
         <div className="flex flex-wrap items-end gap-2">
           <WorklogFilters
             from={dateFrom}
@@ -105,7 +121,7 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Çalışma kaydı ara"
+            placeholder={t("common", "search")}
             className="w-64"
           />
           <Button type="button" variant="outline" onClick={download}>
@@ -119,23 +135,23 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50">
             <tr>
-              <th className="px-4 py-3 text-left">Tarih</th>
-              <th className="px-4 py-3 text-left">Proje</th>
-              <th className="px-4 py-3 text-left">Kişi</th>
-              <th className="px-4 py-3 text-left">Tür</th>
-              <th className="px-4 py-3 text-left">Süre</th>
-              <th className="px-4 py-3 text-left">Açıklama</th>
+              <th className="px-4 py-3 text-left">{t("fields", "date")}</th>
+              <th className="px-4 py-3 text-left">{t("fields", "project")}</th>
+              <th className="px-4 py-3 text-left">{t("fields", "person")}</th>
+              <th className="px-4 py-3 text-left">{t("fields", "kind")}</th>
+              <th className="px-4 py-3 text-left">{t("fields", "hours")}</th>
+              <th className="px-4 py-3 text-left">{t("fields", "description")}</th>
             </tr>
           </thead>
           <tbody>
             {filtered.map((log) => (
               <tr key={log.id} className="border-b">
                 <td className="px-4 py-3">{formatDate(log.worked_at)}</td>
-                <td className="px-4 py-3 font-medium">{log.project_name || log.project?.name || "—"}</td>
+                <td className="px-4 py-3 font-medium">{worklogProjectLabel(log)}</td>
                 <td className="px-4 py-3">
                   {log.user ? `${log.user.first_name || ""} ${log.user.last_name || ""}`.trim() : "—"}
                 </td>
-                <td className="px-4 py-3">{log.type || "—"}</td>
+                <td className="px-4 py-3">{typeLabel(log.type)}</td>
                 <td className="px-4 py-3">{log.hours ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{log.description || "—"}</td>
               </tr>
@@ -143,7 +159,7 @@ export function WorkLogsClient({ logs }: { logs: GlobalWorklog[] }) {
           </tbody>
         </table>
         {filtered.length === 0 && (
-          <p className="p-8 text-center text-muted-foreground">Çalışma kaydı bulunamadı.</p>
+          <p className="p-8 text-center text-muted-foreground">{t("common", "noResults")}</p>
         )}
       </div>
     </div>

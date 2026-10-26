@@ -41,7 +41,7 @@ export function FormsClient({
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !title.trim()) {
-      toast.error("Kod ve başlık zorunludur");
+      toast.error(t("forms", "codeTitleRequired"));
       return;
     }
     setSaving(true);
@@ -57,9 +57,9 @@ export function FormsClient({
       setCode("");
       setTitle("");
       setDescription("");
-      toast.success("Form oluşturuldu");
+      toast.success(t("forms", "created"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Oluşturulamadı");
+      toast.error(error instanceof Error ? error.message : t("forms", "createFailed"));
     } finally {
       setSaving(false);
     }
@@ -137,8 +137,8 @@ export function FormsClient({
               <thead className="border-b bg-muted/50">
                 <tr>
                   <th className="px-4 py-3 text-left">Kod</th>
-                  <th className="px-4 py-3 text-left">Başlık</th>
-                  <th className="px-4 py-3 text-right">İşlem</th>
+                  <th className="px-4 py-3 text-left">{t("fields", "title")}</th>
+                  <th className="px-4 py-3 text-right">{t("common", "actions")}</th>
                 </tr>
               </thead>
               <tbody>
