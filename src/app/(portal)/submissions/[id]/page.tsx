@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/shared/back-link";
 import { getAuthToken } from "@/lib/auth";
 import { dataService } from "@/lib/data-service";
 import { SubmissionDetailClient } from "./submission-detail-client";
@@ -17,13 +16,7 @@ export default async function SubmissionDetailPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link
-        href="/submissions"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Başvurular
-      </Link>
+      <BackLink href="/submissions" section="submissions" label="title" />
       <SubmissionDetailClient submission={submission} />
     </div>
   );

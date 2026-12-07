@@ -187,7 +187,7 @@ export function ProjectDetailClient({
 
   const handleRemoveMember = async (member: ProjectMember) => {
     const name = `${member.user?.first_name} ${member.user?.last_name}`;
-    if (!window.confirm(`${name} ekipten çıkarılsın mı?`)) return;
+    if (!window.confirm(t("projects", "removeMemberConfirm", { name }))) return;
     try {
       await portalApi.removeProjectMember(project.id, member.id);
       setProject((prev) => ({
@@ -291,7 +291,7 @@ export function ProjectDetailClient({
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil className="mr-1 h-4 w-4" />
-            Düzenle
+            {t("common", "edit")}
           </Button>
         </div>
       </PageHeader>

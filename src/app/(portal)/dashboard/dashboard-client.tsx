@@ -233,7 +233,7 @@ export function DashboardClient({ stats, activity, charts, widgets, users }: Das
               <p key={task.id}>
                 {task.title}
                 {task.user ? ` → ${task.user.first_name} ${task.user.last_name}` : ""}
-                {` · Başlangıç: ${formatTaskWhen(task.start_at) || "—"} · ${t("dashboard", "endPrefix")}: ${formatTaskWhen(task.deadline_at) || "—"}`}
+                {` · ${t("dashboard", "startLabel")}: ${formatTaskWhen(task.start_at) || "—"} · ${t("dashboard", "endPrefix")}: ${formatTaskWhen(task.deadline_at) || "—"}`}
               </p>
             ))}
           </CardContent>

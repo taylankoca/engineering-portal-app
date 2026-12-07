@@ -79,7 +79,7 @@ function summarizeHours(total: number, labels?: HourSummaryLabels) {
   if (overtime > 0) {
     label = labels
       ? labels.dayWithOvertime(formatHoursTr(overtime))
-      : `1 gün ${formatHoursTr(overtime)} saat`;
+      : `1 + ${formatHoursTr(overtime)}`;
   } else if (total >= WORKDAY_HOURS) {
     label = labels?.fullDay || "1";
   } else if (Math.abs(total - WORKDAY_HOURS / 2) < 0.05) {
@@ -391,7 +391,7 @@ export function ProjectWorklogsTab({
               </div>
               <DayHoursBar total={group.summary.total} />
               <p className="mt-2 text-xs text-muted-foreground">
-                {group.logs.length} kayıt · düzenlemek için tıklayın
+                {t("workLogs", "entriesClickEdit", { count: group.logs.length })}
               </p>
             </button>
           ))}
@@ -446,7 +446,7 @@ export function ProjectWorklogsTab({
                 onClick={() => openCreate(openGroup.date === "—" ? "" : openGroup.date)}
               >
                 <Plus className="mr-1 h-4 w-4" />
-                Bu güne kayıt ekle
+                {t("workLogs", "addToDay")}
               </Button>
             </div>
           )}
@@ -479,7 +479,7 @@ export function ProjectWorklogsTab({
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Bir gün 9 saattir.
+                  {t("workLogs", "dayHint")}
                 </p>
               </div>
             )}

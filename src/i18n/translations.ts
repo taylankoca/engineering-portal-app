@@ -1,3 +1,6 @@
+import { ruExtra } from "./ru-extra";
+import { urExtra } from "./ur-extra";
+
 export type Locale = "tr" | "en" | "ru" | "ur";
 
 export function localeTag(locale: Locale): string {
@@ -42,6 +45,7 @@ type TranslationKeys = {
   settings: Record<string, string>;
   shell: Record<string, string>;
   fields: Record<string, string>;
+  server: Record<string, string>;
 };
 
 const tr: TranslationKeys = {
@@ -326,6 +330,7 @@ const tr: TranslationKeys = {
     contractAdded: "Sözleşme eklendi",
     noComments: "Henüz yorum yok.",
     mentionHint: "@ ile bir kişi çağırın…",
+    mentionHelp: "Yorumun içinde @ yazarak rehberden kişi çağırabilirsiniz.",
     attentionOf: "Şu kişilerin dikkatine:",
     commentDeleted: "Yorum silindi",
     fallbackName: "Proje {id}",
@@ -580,6 +585,12 @@ const tr: TranslationKeys = {
     generalFiles: "Genel Dosyalar",
     emptyGeneral: "Henüz genel dosya yok.",
     newVersion: "Yeni Sürüm",
+    selectFile: "Dosya seçin",
+    versionNoteRequired: "Sürüm notu gerekli",
+    versionUploaded: "Yeni sürüm yüklendi",
+    uploadFailed: "Yükleme başarısız",
+    uploading: "Yükleniyor…",
+    versionNotePh: "Bu sürümde ne değişti?",
     current: "güncel",
     editFile: "Dosya Düzenle",
     uploadVersion: "Sürüm Yükle",
@@ -665,6 +676,8 @@ const tr: TranslationKeys = {
     title: "Taşeronlar",
     subtitle: "Kontak rehberi. Proje bağlantısı zorunlu değildir.",
     new: "Yeni Taşeron",
+    deleteFromGuide: "\"{name}\" rehberden silinsin mi?",
+    linkedProjects: "{count} projeye bağlı.",
     edit: "Taşeron Düzenle",
     empty: "Taşeron kaydı bulunmuyor.",
     updated: "Taşeron güncellendi",
@@ -744,6 +757,9 @@ const tr: TranslationKeys = {
     visibleSubtitle: "Görebildiğiniz çalışma kayıtları",
     zeroHours: "0 saat",
     dayWithOvertime: "1 gün {hours} saat",
+    entriesClickEdit: "{count} kayıt · düzenlemek için tıklayın",
+    addToDay: "Bu güne kayıt ekle",
+    dayHint: "Bir gün 9 saattir.",
     hoursOnly: "{hours} saat",
     deleteConfirm: "Kayıt silinsin mi?",
   },
@@ -835,6 +851,32 @@ const tr: TranslationKeys = {
     devNote: "Geliştirme aşamasında: Bilgi girmeden giriş yaparak mock verileri görebilirsiniz.",
     invalidEmail: "Geçerli bir e-posta girin",
     passwordRequired: "Şifre gerekli",
+    language: "Dil",
+    demoHint: "Demo hesabı:",
+    failed: "Giriş yapılamadı",
+    genericError: "Bir hata oluştu",
+  },
+  server: {
+    loginRequired: "E-posta ve şifre gerekli",
+    onboardingSkipped: "Tanışma adımı atlandı",
+    skipFailed: "Atlanamadı",
+    downloadTicketFailed: "İndirme bağlantısı oluşturulamadı",
+    downloadInvalid: "İndirme bağlantısı geçersiz",
+    downloadFailed: "Dosya indirilemedi",
+    fileUploaded: "Dosya yüklendi",
+    fileUploadFailed: "Dosya yüklenemedi",
+    formSubmitFailed: "Form gönderilemedi",
+    projectCreated: "Proje oluşturuldu",
+    projectCreateFailed: "Proje oluşturulamadı",
+    projectUpdated: "Proje güncellendi",
+    projectUpdateFailed: "Proje güncellenemedi",
+    projectDeleted: "Proje silindi",
+    projectDeleteFailed: "Proje silinemedi",
+    taskUpdateFailed: "Görev güncellenemedi",
+    taskDeleted: "Görev silindi",
+    taskDeleteFailed: "Görev silinemedi",
+    profileUpdated: "Profil güncellendi",
+    profileUpdateFailed: "Profil güncellenemedi",
   },
   search: {
     title: "Arama",
@@ -1381,6 +1423,7 @@ const en: TranslationKeys = {
     contractAdded: "Contract added",
     noComments: "No comments yet.",
     mentionHint: "Mention someone with @…",
+    mentionHelp: "Type @ inside a comment to mention someone from the directory.",
     attentionOf: "For the attention of:",
     commentDeleted: "Comment deleted",
     fallbackName: "Project {id}",
@@ -1726,6 +1769,8 @@ const en: TranslationKeys = {
     title: "Subcontractors",
     subtitle: "Manage directory subcontractor records.",
     new: "New subcontractor",
+    deleteFromGuide: "Delete \"{name}\" from the directory?",
+    linkedProjects: "Linked to {count} project(s).",
     edit: "Edit subcontractor",
     empty: "No subcontractor records.",
     updated: "Subcontractor updated",
@@ -1805,6 +1850,9 @@ const en: TranslationKeys = {
     visibleSubtitle: "Work logs you can see",
     zeroHours: "0 hours",
     dayWithOvertime: "1 day {hours} hours",
+    entriesClickEdit: "{count} entries · click to edit",
+    addToDay: "Add an entry for this day",
+    dayHint: "One day is 9 hours.",
     hoursOnly: "{hours} hours",
     deleteConfirm: "Delete this entry?",
   },
@@ -1896,6 +1944,32 @@ const en: TranslationKeys = {
     devNote: "Development: You can sign in without credentials to view mock data.",
     invalidEmail: "Enter a valid email",
     passwordRequired: "Password is required",
+    language: "Language",
+    demoHint: "Demo account:",
+    failed: "Could not sign in",
+    genericError: "Something went wrong",
+  },
+  server: {
+    loginRequired: "Email and password are required",
+    onboardingSkipped: "Welcome step skipped",
+    skipFailed: "Could not skip",
+    downloadTicketFailed: "Could not create the download link",
+    downloadInvalid: "The download link is invalid",
+    downloadFailed: "Could not download the file",
+    fileUploaded: "File uploaded",
+    fileUploadFailed: "Could not upload the file",
+    formSubmitFailed: "Could not submit the form",
+    projectCreated: "Project created",
+    projectCreateFailed: "Could not create the project",
+    projectUpdated: "Project updated",
+    projectUpdateFailed: "Could not update the project",
+    projectDeleted: "Project deleted",
+    projectDeleteFailed: "Could not delete the project",
+    taskUpdateFailed: "Could not update the task",
+    taskDeleted: "Task deleted",
+    taskDeleteFailed: "Could not delete the task",
+    profileUpdated: "Profile updated",
+    profileUpdateFailed: "Could not update the profile",
   },
   search: {
     title: "Search",
@@ -3192,4 +3266,21 @@ const ur: TranslationKeys = {
   },
 };
 
-export const translations: Record<Locale, TranslationKeys> = { tr, en, ru, ur };
+/** «bölüm.anahtar» biçimindeki düz çevirileri bölümlerin üstüne yazar. */
+function withExtra(base: TranslationKeys, extra: Record<string, string>): TranslationKeys {
+  const next = { ...base } as Record<string, Record<string, string>>;
+  for (const [path, text] of Object.entries(extra)) {
+    const dot = path.indexOf(".");
+    const section = path.slice(0, dot);
+    const key = path.slice(dot + 1);
+    next[section] = { ...(next[section] || {}), [key]: text };
+  }
+  return next as unknown as TranslationKeys;
+}
+
+export const translations: Record<Locale, TranslationKeys> = {
+  tr,
+  en,
+  ru: withExtra(ru, ruExtra),
+  ur: withExtra(ur, urExtra),
+};

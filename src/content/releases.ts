@@ -1263,6 +1263,22 @@ export const releases: ReleaseNote[] = [
     },
     "Yiğit Gezer"
   ),
+  note(
+    "1.0.75",
+    "2026-12-07",
+    {
+      tr: "Giriş sayfasında dil seçimi",
+      en: "Language choice on the sign-in page",
+      ru: "Выбор языка на странице входа",
+      ur: "سائن ان صفحے پر زبان کا انتخاب",
+    },
+    {
+      tr: "Giriş sayfasının sağ üstünden dil seçilebiliyor. İlk açılışta tarayıcının dili kullanılıyor. Rusça ve Urduca çeviriler tamamlandı; menü, bildirim ve onay metinlerinin hepsi seçilen dilde görünüyor.",
+      en: "The language can be chosen at the top right of the sign-in page. On first visit the browser language is used. Russian and Urdu translations are complete; menus, notices and confirmations all appear in the chosen language.",
+      ru: "Язык можно выбрать в правом верхнем углу страницы входа. При первом открытии используется язык браузера. Русский и урду переведены полностью; меню, уведомления и подтверждения показываются на выбранном языке.",
+      ur: "سائن ان صفحے کے اوپر دائیں جانب سے زبان چنی جا سکتی ہے۔ پہلی بار براؤزر کی زبان استعمال ہوتی ہے۔ روسی اور اردو ترجمے مکمل ہیں؛ مینو، اطلاعات اور تصدیقی پیغامات منتخب زبان میں نظر آتے ہیں۔",
+    }
+  ),
 ];
 
 export function compareReleaseId(a: string, b: string): number {

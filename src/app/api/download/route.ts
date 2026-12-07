@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { API_COOKIE, resolveApiBase } from "@/lib/api-hosts";
 import { VIEW_COOKIE, parseViewCookie, viewOmitHeaders } from "@/lib/view-as";
+import { serverText } from "@/lib/server-i18n";
 
 export async function POST(request: NextRequest) {
   const apiBase = resolveApiBase(request.cookies.get(API_COOKIE)?.value);
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   };
   if (!ticketResponse.ok || !ticket.url) {
     return NextResponse.json(
-      { message: ticket.message || "İndirme bağlantısı oluşturulamadı" },
+      { message: ticket.message || (await serverText("downloadTicketFailed")) },
       { status: ticketResponse.status || 502 }
     );
   }
@@ -35,11 +36,11 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = new URL(ticket.url, apiBase);
     if (!parsed.pathname.startsWith("/api/downloads/")) {
-      return NextResponse.json({ message: "İndirme bağlantısı geçersiz" }, { status: 502 });
+      return NextResponse.json({ message: await serverText("downloadInvalid") }, { status: 502 });
     }
     path = `${parsed.pathname}${parsed.search}`;
   } catch {
-    return NextResponse.json({ message: "İndirme bağlantısı geçersiz" }, { status: 502 });
+    return NextResponse.json({ message: await serverText("downloadInvalid") }, { status: 502 });
   }
 
   const fileResponse = await fetch(new URL(path, apiBase), {
@@ -50,12 +51,12 @@ export async function POST(request: NextRequest) {
   const contentType = fileResponse.headers.get("Content-Type") || "application/octet-stream";
 
   if (!fileResponse.ok || contentType.includes("application/json") || contentType.includes("text/html")) {
-    let message = "Dosya indirilemedi";
+    let message = await serverText("downloadFailed");
     try {
       const parsed = JSON.parse(new TextDecoder().decode(data)) as { message?: string };
       if (parsed.message) message = parsed.message;
     } catch {
-      if (contentType.includes("text/html")) message = "Dosya indirilemedi";
+      // JSON olmayan yanıtta hazır ileti kalır
     }
     return NextResponse.json({ message }, { status: fileResponse.ok ? 502 : fileResponse.status });
   }

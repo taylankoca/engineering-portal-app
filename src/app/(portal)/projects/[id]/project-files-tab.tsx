@@ -284,7 +284,7 @@ export function ProjectFilesTab({
                     }}
                   >
                     <Upload className="mr-1 h-4 w-4" />
-                    Sürüm
+                    {t("files", "version")}
                   </Button>
                 ) : null}
                 <Button

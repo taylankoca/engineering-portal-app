@@ -295,7 +295,7 @@ export function ProjectCommentsTab({
           <div className="space-y-2">
             <Label>{t("fields", "attention")}</Label>
             <p className="text-xs text-muted-foreground">
-              Yorumun içinde @ yazarak rehberden kişi çağırabilirsiniz.
+              {t("projects", "mentionHelp")}
             </p>
             <div className="flex flex-wrap gap-2">
               {(teamUsers && teamUsers.length ? teamUsers : mentionable).filter((user) => user.is_active !== 0).map((u) => (
@@ -349,7 +349,7 @@ export function ProjectCommentsTab({
                 <CommentBody text={item.comment || ""} users={directoryUsers} />
                 {attention.length > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Şu kişilerin dikkatine:{" "}
+                    {t("projects", "attentionOf")}{" "}
                     {attention.map((user, index) => (
                       <span key={user.id}>
                         {index > 0 ? ", " : ""}

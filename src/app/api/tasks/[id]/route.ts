@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { dataService } from "@/lib/data-service";
+import { serverText } from "@/lib/server-i18n";
 
 export async function PATCH(
   request: NextRequest,
@@ -18,7 +19,7 @@ export async function PATCH(
     return NextResponse.json({ success: true, task });
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Görev güncellenemedi" },
+      { message: error instanceof Error ? error.message : await serverText("taskUpdateFailed") },
       { status: 500 }
     );
   }
@@ -36,10 +37,10 @@ export async function DELETE(
   const { id } = await params;
   try {
     await dataService.deleteTask(Number(id), token);
-    return NextResponse.json({ success: true, message: "Görev silindi" });
+    return NextResponse.json({ success: true, message: await serverText("taskDeleted") });
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Görev silinemedi" },
+      { message: error instanceof Error ? error.message : await serverText("taskDeleteFailed") },
       { status: 500 }
     );
   }

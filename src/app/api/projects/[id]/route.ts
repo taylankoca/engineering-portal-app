@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { dataService } from "@/lib/data-service";
+import { serverText } from "@/lib/server-i18n";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,10 +16,10 @@ export async function PATCH(
   try {
     const body = await request.json();
     const project = await dataService.updateProject(Number(id), token, body);
-    return NextResponse.json({ success: true, project, message: "Proje güncellendi" });
+    return NextResponse.json({ success: true, project, message: await serverText("projectUpdated") });
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Proje güncellenemedi" },
+      { message: error instanceof Error ? error.message : await serverText("projectUpdateFailed") },
       { status: 500 }
     );
   }
@@ -36,10 +37,10 @@ export async function DELETE(
   const { id } = await params;
   try {
     await dataService.deleteProject(Number(id), token);
-    return NextResponse.json({ success: true, message: "Proje silindi" });
+    return NextResponse.json({ success: true, message: await serverText("projectDeleted") });
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Proje silinemedi" },
+      { message: error instanceof Error ? error.message : await serverText("projectDeleteFailed") },
       { status: 500 }
     );
   }

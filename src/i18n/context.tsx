@@ -22,15 +22,32 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+const STORAGE_KEY = "engineering-portal-locale";
+
+/** Seçimi hem tarayıcıda hem sunucu yanıtlarının okuyacağı çerezde tutar. */
+function persistLocale(locale: Locale) {
+  try {
+    localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    /* depolama kapalı olabilir */
+  }
+  document.cookie = `${STORAGE_KEY}=${locale};path=/;max-age=31536000;samesite=lax`;
+}
+
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("tr");
 
   useEffect(() => {
-    const saved = localStorage.getItem("engineering-portal-locale") as Locale | null;
-    if (saved && translations[saved]) {
-      setLocaleState(saved);
-      document.cookie = `engineering-portal-locale=${saved};path=/;max-age=31536000;samesite=lax`;
-    }
+    // Öncelik: bağlantıdaki ?lang=, sonra kayıtlı seçim, sonra tarayıcı dili.
+    const fromLink = new URLSearchParams(window.location.search).get("lang")?.toLowerCase() as Locale | undefined;
+    const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+    const browser = (navigator.language || "").slice(0, 2).toLowerCase() as Locale;
+    const initial = [fromLink, saved, browser].find(
+      (code): code is Locale => Boolean(code && code in translations)
+    );
+    if (!initial) return;
+    setLocaleState(initial);
+    persistLocale(initial);
   }, []);
 
   useEffect(() => {
@@ -42,8 +59,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
-    localStorage.setItem("engineering-portal-locale", next);
-    document.cookie = `engineering-portal-locale=${next};path=/;max-age=31536000;samesite=lax`;
+    persistLocale(next);
   }, []);
 
   const t = useCallback(

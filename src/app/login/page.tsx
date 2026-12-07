@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { AlterLogo } from "@/components/shared/alter-logo";
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,20 +83,23 @@ export default function LoginPage() {
         body: JSON.stringify({ ...data, apiHost }),
       });
       const result = await res.json();
-      if (!res.ok) throw new Error(result.message || "Login failed");
+      if (!res.ok) throw new Error(result.message || t("login", "failed"));
 
       toast.success(t("login", "submit"));
       router.push(result.onboarded ? "/dashboard" : "/onboarding");
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Error");
+      toast.error(error instanceof Error ? error.message : t("login", "genericError"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-muted/40 via-background to-primary/5 p-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-muted/40 via-background to-primary/5 p-4">
+      <div className="absolute right-4 top-4 z-10">
+        <LanguageSwitcher />
+      </div>
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
           <AlterLogo width={180} height={50} className="mb-6" />
@@ -106,7 +110,7 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle>{t("login", "cardTitle")}</CardTitle>
             <CardDescription>
-              {t("login", "cardSubtitle")} Demo: demo@ornek.com / demo2026
+              {t("login", "cardSubtitle")} {t("login", "demoHint")} demo@ornek.com / demo2026
             </CardDescription>
           </CardHeader>
           <CardContent>

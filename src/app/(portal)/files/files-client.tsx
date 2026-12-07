@@ -383,7 +383,7 @@ export function FilesClient({
                     <div className="mb-3 flex justify-end">
                       <Button variant="outline" size="sm" onClick={() => openVersionUpload(file)}>
                         <Upload className="mr-1 h-4 w-4" />
-                        Yeni Sürüm
+                        {t("files", "newVersion")}
                       </Button>
                     </div>
                   ) : null}

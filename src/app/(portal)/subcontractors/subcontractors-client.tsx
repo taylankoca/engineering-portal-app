@@ -103,8 +103,10 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
 
   const handleDelete = async (item: Subcontractor) => {
     const label = item.company || item.name || `#${item.id}`;
-    const linked = item.project_count ? ` ${item.project_count} projeye bağlı.` : "";
-    if (!window.confirm(`"${label}" rehberden silinsin mi?${linked}`)) return;
+    const linked = item.project_count
+      ? ` ${t("subcontractors", "linkedProjects", { count: item.project_count })}`
+      : "";
+    if (!window.confirm(`${t("subcontractors", "deleteFromGuide", { name: label })}${linked}`)) return;
     try {
       await portalApi.deleteSubcontractor(item.id);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -126,7 +128,7 @@ export function SubcontractorsClient({ items: initialItems }: { items: Subcontra
             }}
           >
             <Plus className="mr-1 h-4 w-4" />
-            Yeni Taşeron
+            {t("subcontractors", "new")}
           </Button>
         ) : null}
       </PageHeader>

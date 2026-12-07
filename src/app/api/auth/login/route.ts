@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { dataService } from "@/lib/data-service";
 import { AUTH_COOKIE, USER_COOKIE } from "@/lib/auth";
 import { API_COOKIE, resolveApiBase } from "@/lib/api-hosts";
+import { serverText } from "@/lib/server-i18n";
 
 function cookieOptions(maxAge: number) {
   return {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
 
     if (!email || !password) {
       return NextResponse.json(
-        { success: false, message: "Email ve şifre gerekli" },
+        { success: false, message: await serverText("loginRequired") },
         { status: 422 }
       );
     }

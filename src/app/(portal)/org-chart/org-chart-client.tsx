@@ -351,7 +351,7 @@ export function OrgChartClient({
   };
 
   const handleDelete = async (unit: Unit) => {
-    if (!window.confirm(`"${unit.name}" birimini silmek istediğinize emin misiniz?`)) return;
+    if (!window.confirm(t("orgChart", "deleteUnitConfirm", { name: unit.name }))) return;
     try {
       await portalApi.deleteUnit(unit.id);
       setUnits((prev) => prev.filter((u) => u.id !== unit.id));

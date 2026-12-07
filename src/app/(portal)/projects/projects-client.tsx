@@ -119,7 +119,7 @@ export function ProjectsClient({
   };
 
   const handleDelete = async (project: Project) => {
-    const confirmed = window.confirm(`"${projectDisplayName(project)}" projesini silmek istediğinize emin misiniz?`);
+    const confirmed = window.confirm(t("projects", "deleteConfirm", { name: projectDisplayName(project) }));
     if (!confirmed) return;
     try {
       const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
@@ -257,7 +257,7 @@ export function ProjectsClient({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => handleEdit(project)}>
-                        Düzenle
+                        {t("common", "edit")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-destructive"

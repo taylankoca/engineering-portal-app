@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken } from "@/lib/auth";
 import { dataService } from "@/lib/data-service";
+import { serverText } from "@/lib/server-i18n";
 
 export async function POST(
   request: NextRequest,
@@ -19,7 +20,7 @@ export async function POST(
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Form gönderilemedi" },
+      { message: error instanceof Error ? error.message : await serverText("formSubmitFailed") },
       { status: 500 }
     );
   }
